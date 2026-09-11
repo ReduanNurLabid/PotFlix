@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PotFlix — Stream Movies & TV Shows (BDIX Only)</title>
-  <meta name="description" content="Stream Movies & TV Shows. Any BDIX Network, Anytime. Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android for BDIX connected networks only." />
+  <title>PotFlix: Stream Movies & TV Shows (BDIX Only)</title>
+  <meta name="description"
+    content="Stream Movies & TV Shows. Any BDIX Network, Anytime. Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android for BDIX connected networks only." />
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -138,7 +140,63 @@
     .sub-note {
       font-size: 13px;
       color: var(--text-muted);
-      margin-bottom: 32px;
+      margin-bottom: 24px;
+    }
+
+    /* Platform Switcher Tabs */
+    .platform-tabs {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      gap: 6px;
+      margin-bottom: 24px;
+      max-width: 100%;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .platform-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .platform-tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .platform-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(229, 9, 20, 0.4);
+    }
+
+    .platform-panel {
+      display: none;
+      width: 100%;
+    }
+
+    .platform-panel.active {
+      display: block;
+      animation: fadeIn 0.25s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     /* Secondary Options Card */
@@ -254,9 +312,18 @@
     }
 
     @media (max-width: 600px) {
-      h1 { font-size: 32px; }
-      p.subtitle { font-size: 16px; }
-      .btn-main { font-size: 18px; padding: 16px 24px; }
+      h1 {
+        font-size: 32px;
+      }
+
+      p.subtitle {
+        font-size: 16px;
+      }
+
+      .btn-main {
+        font-size: 18px;
+        padding: 16px 24px;
+      }
     }
 
     /* Wi-Fi Tester Component */
@@ -576,6 +643,7 @@
     }
   </style>
 </head>
+
 <body>
 
   <div class="glow"></div>
@@ -586,58 +654,174 @@
       <div class="logo-text">POT<span>FLIX</span></div>
     </div>
 
-    <br/>
-    <div class="badge">PotFlix v2.1.2 • BDIX Connected Networks Only</div>
+    <br />
+    <div class="badge" id="hero-badge">PotFlix v3.0.0 • BDIX Connected Networks Only</div>
 
     <h1>Stream Movies & TV Shows.<br>Any BDIX Network, Anytime.</h1>
     <p class="subtitle">
-      Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android — for BDIX connected networks only.
+      Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android — for BDIX connected
+      networks only.
     </p>
 
-    <!-- Dhakaflix Notice Banner -->
-    <div style="background: rgba(255, 152, 0, 0.1); border: 1px solid rgba(255, 152, 0, 0.35); border-radius: 12px; padding: 14px 18px; text-align: left; margin-bottom: 28px;">
-      <div style="display: flex; align-items: flex-start; gap: 12px;">
-        <span style="font-size: 20px; line-height: 1;">⚠️</span>
-        <div style="font-size: 13.5px; line-height: 1.5; color: #e0e0e0;">
-          <strong style="color: #ffb74d;">Important Notice for Dhakaflix Users:</strong><br>
-          PotFlix v2.1.2 introduces the high-speed <strong>Nagordola CDN</strong>. If your Wi-Fi network streams via <strong>Dhakaflix</strong>, please continue using <a href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.0.0/potflix.v2.1.1.apk" style="color: #ffb74d; font-weight: 700; text-decoration: underline;">PotFlix v2.1.1</a>, as Dhakaflix streaming is not yet tested on v2.1.2.
+    <!-- Platform Switcher Tabs -->
+    <div class="platform-tabs">
+      <button id="tab-android" class="platform-tab active" onclick="switchPlatform('android')">📱 Android (APK)</button>
+      <button id="tab-windows" class="platform-tab" onclick="switchPlatform('windows')">🪟 Windows (Desktop)</button>
+      <button id="tab-linux" class="platform-tab" onclick="switchPlatform('linux')">🐧 Linux (Desktop)</button>
+    </div>
+
+    <!-- PANEL: Android -->
+    <div id="panel-android" class="platform-panel active">
+      <!-- Dhakaflix Notice Banner -->
+      <div
+        style="background: rgba(255, 152, 0, 0.1); border: 1px solid rgba(255, 152, 0, 0.35); border-radius: 12px; padding: 14px 18px; text-align: left; margin-bottom: 28px;">
+        <div style="display: flex; align-items: flex-start; gap: 12px;">
+          <span style="font-size: 20px; line-height: 1;">⚠️</span>
+          <div style="font-size: 13.5px; line-height: 1.5; color: #e0e0e0;">
+            <strong style="color: #ffb74d;">Important Notice for Dhakaflix Users:</strong><br>
+            PotFlix features the high-speed <strong>Nagordola CDN</strong>. If your Wi-Fi network streams via
+            <strong>Dhakaflix</strong>, please continue using <a
+              href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.0.0/potflix.v2.1.1.apk"
+              style="color: #ffb74d; font-weight: 700; text-decoration: underline;">PotFlix v2.1.1</a>, as Dhakaflix
+              streaming is not yet tested on newer versions.
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Direct Download Button -->
+      <a id="download-main"
+        href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk"
+        download="potflix-arm64-v8a-release.apk"
+        onclick="downloadDirect(event, this.href, 'potflix-arm64-v8a-release.apk')" class="btn-main">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span id="btn-main-label">Download for Android (APK)</span>
+      </a>
+      <div class="sub-note" id="hero-sub-note">v3.0.0 • ~54 MB • For Samsung, Xiaomi, Pixel, OnePlus & Modern Phones (ARM64)</div>
+
+      <!-- Android Other Versions Card -->
+      <div class="other-devices">
+        <h3>📺 Other Android Versions</h3>
+
+        <div class="device-row">
+          <div class="device-info">
+            <h4>TV Boxes & Amazon Firestick</h4>
+            <p>For Fire TV Stick, Mi Box, and 32-bit Smart TVs (ARMv7)</p>
+          </div>
+          <a id="btn-download-armv7"
+            href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk"
+            download="potflix-armeabi-v7a-release.apk"
+            onclick="downloadDirect(event, this.href, 'potflix-armeabi-v7a-release.apk')" class="btn-small">
+            Download (50 MB)
+          </a>
+        </div>
+
+        <div class="device-row">
+          <div class="device-info">
+            <h4>Universal & PC Emulators</h4>
+            <p>Works on all devices (x86_64 / Universal fallback)</p>
+          </div>
+          <a id="btn-download-universal"
+            href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk"
+            download="potflix-x86_64-release.apk" onclick="downloadDirect(event, this.href, 'potflix-x86_64-release.apk')"
+            class="btn-small">
+            Download (61 MB)
+          </a>
         </div>
       </div>
     </div>
 
-    <!-- Main Direct Download Button -->
-    <a id="download-main" href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk" download="potflix-arm64-v8a-release.apk" onclick="downloadDirect(event, this.href, 'potflix-arm64-v8a-release.apk')" class="btn-main">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-      <span id="btn-main-label">Download for Android (APK)</span>
-    </a>
-    <div class="sub-note">v2.1.2 • ~51 MB • For Samsung, Xiaomi, Pixel, OnePlus & Modern Phones (ARM64)</div>
+    <!-- PANEL: Windows -->
+    <div id="panel-windows" class="platform-panel">
+      <!-- Main Windows Download Button (Installer) -->
+      <a id="download-win-main"
+        href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.Setup.2.0.0.exe"
+        download="PotFlix.Setup.2.0.0.exe"
+        onclick="downloadDirect(event, this.href, 'PotFlix.Setup.2.0.0.exe')" class="btn-main">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span id="btn-win-label">Download for Windows (Installer)</span>
+      </a>
+      <div class="sub-note" id="hero-sub-note-windows">Desktop v2.0.0 • ~97 MB • For Windows 10 & 11 (64-bit) with Desktop & Start Menu Shortcuts</div>
 
-    <!-- Other Devices Options -->
-    <div class="other-devices">
-      <h3>📺 Other Versions</h3>
+      <!-- Windows Options Card -->
+      <div class="other-devices">
+        <h3>🪟 Windows Setup Options</h3>
 
-      <div class="device-row">
-        <div class="device-info">
-          <h4>TV Boxes & Amazon Firestick</h4>
-          <p>For Fire TV Stick, Mi Box, and 32-bit Smart TVs (ARMv7)</p>
+        <div class="device-row">
+          <div class="device-info">
+            <h4>Standalone Portable (.exe)</h4>
+            <p>Zero installation required • Run directly from any folder or flash drive</p>
+          </div>
+          <a id="btn-download-win-portable"
+            href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.2.0.0.exe"
+            download="PotFlix.2.0.0.exe"
+            onclick="downloadDirect(event, this.href, 'PotFlix.2.0.0.exe')" class="btn-small">
+            Download (97 MB)
+          </a>
         </div>
-        <a href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk" download="potflix-armeabi-v7a-release.apk" onclick="downloadDirect(event, this.href, 'potflix-armeabi-v7a-release.apk')" class="btn-small">
-          Download (47 MB)
-        </a>
+
+        <div class="device-row">
+          <div class="device-info">
+            <h4>Direct VLC Streaming</h4>
+            <p>Requires <a href="https://www.videolan.org/vlc/" target="_blank" style="color:#ff4d55; text-decoration:underline;">VLC Media Player</a> installed on your PC</p>
+          </div>
+          <a href="https://www.videolan.org/vlc/" target="_blank" class="btn-small" style="background: rgba(255, 100, 0, 0.15); border-color: rgba(255, 100, 0, 0.3);">
+            Get VLC ↗
+          </a>
+        </div>
       </div>
+    </div>
 
-      <div class="device-row">
-        <div class="device-info">
-          <h4>Universal Version</h4>
-          <p>Works on all devices if you're not sure which to choose</p>
+    <!-- PANEL: Linux -->
+    <div id="panel-linux" class="platform-panel">
+      <!-- Main Linux Download Button -->
+      <a id="download-linux-main"
+        href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.tar.gz"
+        download="potflix-desktop-2.0.0.tar.gz"
+        onclick="downloadDirect(event, this.href, 'potflix-desktop-2.0.0.tar.gz')" class="btn-main">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span id="btn-linux-label">Download for Linux (.tar.gz)</span>
+      </a>
+      <div class="sub-note" id="hero-sub-note-linux">Desktop v2.0.0 • ~120 MB • For Ubuntu, Debian, Fedora, Arch & All x64 Linux Distributions</div>
+
+      <!-- Linux Options Card -->
+      <div class="other-devices">
+        <h3>🐧 Linux Packages</h3>
+
+        <div class="device-row">
+          <div class="device-info">
+            <h4>Zip Archive (.zip)</h4>
+            <p>Extract and run <code>./potflix-desktop</code> on any Linux distribution</p>
+          </div>
+          <a id="btn-download-linux-zip"
+            href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.zip"
+            download="potflix-desktop-2.0.0.zip"
+            onclick="downloadDirect(event, this.href, 'potflix-desktop-2.0.0.zip')" class="btn-small">
+            Download (120 MB)
+          </a>
         </div>
-        <a href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-universal-release.apk" download="potflix-universal-release.apk" onclick="downloadDirect(event, this.href, 'potflix-universal-release.apk')" class="btn-small">
-          Download (182 MB)
-        </a>
+
+        <div class="device-row">
+          <div class="device-info">
+            <h4>VLC Streaming Dependency</h4>
+            <p>Ensure <code>vlc</code> is installed (e.g. <code>sudo apt install vlc</code>)</p>
+          </div>
+          <span class="btn-small" style="opacity: 0.7; cursor: default;">Ready</span>
+        </div>
       </div>
     </div>
 
@@ -681,7 +865,8 @@
     <div class="releases-card" id="releases-section">
       <div class="releases-header">
         <div class="releases-header-left">
-          <div class="tester-icon-badge" style="background: rgba(0, 150, 255, 0.12); border-color: rgba(0, 150, 255, 0.25); font-size: 20px;">
+          <div class="tester-icon-badge"
+            style="background: rgba(0, 150, 255, 0.12); border-color: rgba(0, 150, 255, 0.25); font-size: 20px;">
             📦
           </div>
           <div>
@@ -726,7 +911,8 @@
   </div>
 
   <footer>
-    <p>PotFlix is an open-source media client. View source code on <a href="https://github.com/ReduanNurLabid/PotFlix" target="_blank">GitHub</a>.</p>
+    <p>PotFlix is an open-source media client. View source code on <a href="https://github.com/ReduanNurLabid/PotFlix"
+        target="_blank">GitHub</a>.</p>
   </footer>
 
   <script>
@@ -849,6 +1035,146 @@
       }
     }
 
+    function switchPlatform(platform) {
+      const tabs = ['android', 'windows', 'linux'];
+      tabs.forEach(t => {
+        const tabEl = document.getElementById(`tab-${t}`);
+        const panelEl = document.getElementById(`panel-${t}`);
+        if (tabEl) tabEl.classList.toggle('active', t === platform);
+        if (panelEl) panelEl.classList.toggle('active', t === platform);
+      });
+    }
+
+    function autoDetectPlatform() {
+      const ua = (navigator.userAgent || '').toLowerCase();
+      if (ua.includes('win')) {
+        switchPlatform('windows');
+      } else if (ua.includes('linux') && !ua.includes('android')) {
+        switchPlatform('linux');
+      } else {
+        switchPlatform('android');
+      }
+    }
+
+    function updateHeroElements(releases) {
+      if (!releases || !releases.length) return;
+
+      const androidRel = releases.find(r => (r.tag_name || '').startsWith('Android') || (r.assets || []).some(a => a.name.endsWith('.apk'))) || releases[0];
+      const desktopRel = releases.find(r => (r.tag_name || '').startsWith('Desktop') || (r.assets || []).some(a => a.name.endsWith('.exe') || a.name.endsWith('.tar.gz') || a.name.endsWith('.zip'))) || releases[0];
+
+      // Update badge
+      const heroBadge = document.getElementById('hero-badge');
+      if (heroBadge) {
+        const aVer = (androidRel.tag_name || 'v3.0.0').replace('Android.', '');
+        const dVer = (desktopRel.tag_name || 'v2.0.0').replace('Desktop.', '');
+        heroBadge.textContent = `PotFlix ${aVer} (Android) • ${dVer} (Desktop) • BDIX Connected Networks Only`;
+      }
+
+      // Update Android Panel
+      if (androidRel && androidRel.assets) {
+        const aVer = (androidRel.tag_name || 'v3.0.0').replace('Android.', '');
+        const arm64Asset = androidRel.assets.find(a => a.name && (a.name.includes('arm64') || a.name.includes('v8a')));
+        const armv7Asset = androidRel.assets.find(a => a.name && (a.name.includes('armeabi') || a.name.includes('armv7') || a.name.includes('v7a')));
+        const uniAsset = androidRel.assets.find(a => a.name && (a.name.includes('x86') || a.name.includes('universal') || (a.name.endsWith('.apk') && a !== arm64Asset && a !== armv7Asset)));
+
+        const arm64Mb = arm64Asset && arm64Asset.size ? Math.round(arm64Asset.size / (1024 * 1024)) : 54;
+        const armv7Mb = armv7Asset && armv7Asset.size ? Math.round(armv7Asset.size / (1024 * 1024)) : 50;
+        const uniMb = uniAsset && uniAsset.size ? Math.round(uniAsset.size / (1024 * 1024)) : 61;
+
+        const heroSubNote = document.getElementById('hero-sub-note');
+        if (heroSubNote) {
+          heroSubNote.textContent = `${aVer} • ~${arm64Mb} MB • For Samsung, Xiaomi, Pixel, OnePlus & Modern Phones (ARM64)`;
+        }
+
+        const mainBtn = document.getElementById('download-main');
+        if (mainBtn && arm64Asset && arm64Asset.browser_download_url) {
+          mainBtn.href = arm64Asset.browser_download_url;
+          mainBtn.setAttribute('download', arm64Asset.name);
+          mainBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${arm64Asset.name}')`);
+        }
+
+        const armv7Btn = document.getElementById('btn-download-armv7');
+        if (armv7Btn) {
+          armv7Btn.textContent = `Download (${armv7Mb} MB)`;
+          if (armv7Asset && armv7Asset.browser_download_url) {
+            armv7Btn.href = armv7Asset.browser_download_url;
+            armv7Btn.setAttribute('download', armv7Asset.name);
+            armv7Btn.setAttribute('onclick', `downloadDirect(event, this.href, '${armv7Asset.name}')`);
+          }
+        }
+
+        const uniBtn = document.getElementById('btn-download-universal');
+        if (uniBtn) {
+          uniBtn.textContent = `Download (${uniMb} MB)`;
+          if (uniAsset && uniAsset.browser_download_url) {
+            uniBtn.href = uniAsset.browser_download_url;
+            uniBtn.setAttribute('download', uniAsset.name);
+            uniBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${uniAsset.name}')`);
+          }
+        }
+      }
+
+      // Update Windows & Linux Panels
+      if (desktopRel && desktopRel.assets) {
+        const dVer = (desktopRel.tag_name || 'v2.0.0').replace('Desktop.', '');
+        const winInstaller = desktopRel.assets.find(a => a.name && a.name.toLowerCase().includes('setup') && a.name.endsWith('.exe')) || desktopRel.assets.find(a => a.name.endsWith('.exe'));
+        const winPortable = desktopRel.assets.find(a => a.name && a.name.endsWith('.exe') && a !== winInstaller);
+
+        const winInstallerMb = winInstaller && winInstaller.size ? Math.round(winInstaller.size / (1024 * 1024)) : 97;
+        const winPortableMb = winPortable && winPortable.size ? Math.round(winPortable.size / (1024 * 1024)) : 97;
+
+        const subNoteWin = document.getElementById('hero-sub-note-windows');
+        if (subNoteWin) {
+          subNoteWin.textContent = `${dVer} • ~${winInstallerMb} MB • For Windows 10 & 11 (64-bit) with Desktop & Start Menu Shortcuts`;
+        }
+
+        const mainWinBtn = document.getElementById('download-win-main');
+        if (mainWinBtn && winInstaller && winInstaller.browser_download_url) {
+          mainWinBtn.href = winInstaller.browser_download_url;
+          mainWinBtn.setAttribute('download', winInstaller.name);
+          mainWinBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${winInstaller.name}')`);
+        }
+
+        const winPortableBtn = document.getElementById('btn-download-win-portable');
+        if (winPortableBtn) {
+          winPortableBtn.textContent = `Download (${winPortableMb} MB)`;
+          if (winPortable && winPortable.browser_download_url) {
+            winPortableBtn.href = winPortable.browser_download_url;
+            winPortableBtn.setAttribute('download', winPortable.name);
+            winPortableBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${winPortable.name}')`);
+          }
+        }
+
+        const linuxTar = desktopRel.assets.find(a => a.name && (a.name.endsWith('.tar.gz') || a.name.endsWith('.tgz')));
+        const linuxZip = desktopRel.assets.find(a => a.name && a.name.endsWith('.zip'));
+
+        const linuxTarMb = linuxTar && linuxTar.size ? Math.round(linuxTar.size / (1024 * 1024)) : 120;
+        const linuxZipMb = linuxZip && linuxZip.size ? Math.round(linuxZip.size / (1024 * 1024)) : 120;
+
+        const subNoteLinux = document.getElementById('hero-sub-note-linux');
+        if (subNoteLinux) {
+          subNoteLinux.textContent = `${dVer} • ~${linuxTarMb} MB • For Ubuntu, Debian, Fedora, Arch & All x64 Linux Distributions`;
+        }
+
+        const mainLinuxBtn = document.getElementById('download-linux-main');
+        if (mainLinuxBtn && linuxTar && linuxTar.browser_download_url) {
+          mainLinuxBtn.href = linuxTar.browser_download_url;
+          mainLinuxBtn.setAttribute('download', linuxTar.name);
+          mainLinuxBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${linuxTar.name}')`);
+        }
+
+        const linuxZipBtn = document.getElementById('btn-download-linux-zip');
+        if (linuxZipBtn) {
+          linuxZipBtn.textContent = `Download (${linuxZipMb} MB)`;
+          if (linuxZip && linuxZip.browser_download_url) {
+            linuxZipBtn.href = linuxZip.browser_download_url;
+            linuxZipBtn.setAttribute('download', linuxZip.name);
+            linuxZipBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${linuxZip.name}')`);
+          }
+        }
+      }
+    }
+
     /* Dynamic Release Pipeline Fetcher */
     async function loadReleases(isManual = false) {
       const listContainer = document.getElementById('releases-list');
@@ -862,14 +1188,59 @@
 
       const fallbackReleases = [
         {
+          tag_name: "Desktop.v2.0.0",
+          name: "PotFlix Desktop v2.0.0 (Windows & Linux)",
+          published_at: "2026-09-12T00:00:00Z",
+          body: "Major Desktop v2.0 Release: Advanced subtitle engine with live overlay styling, timing sync, custom font sizes, and local subtitle picker; official brand icon across window, taskbar, and installer; smart TV shows categorization in Watchlist; and cross-platform setup files.",
+          assets: [
+            { name: "PotFlix.Setup.2.0.0.exe", size: 97323188, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.Setup.2.0.0.exe" },
+            { name: "PotFlix.2.0.0.exe", size: 97103192, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.2.0.0.exe" },
+            { name: "potflix-desktop-2.0.0.tar.gz", size: 120137535, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.tar.gz" },
+            { name: "potflix-desktop-2.0.0.zip", size: 120506875, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.zip" }
+          ]
+        },
+        {
+          tag_name: "Android.v3.0.0",
+          name: "PotFlix v3.0.0",
+          published_at: "2026-09-06T00:00:00Z",
+          body: "Major v3.0 Release: Redesigned Settings & TMDB Modal, Community Chat integration, Subtitle Player fix, Auth & Guest Mode, Smart Network & Offline streaming, and scrolling crash fix.",
+          assets: [
+            { name: "potflix-arm64-v8a-release.apk", size: 54056358, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk" },
+            { name: "potflix-armeabi-v7a-release.apk", size: 50005060, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk" },
+            { name: "potflix-x86_64-release.apk", size: 61040301, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk" }
+          ]
+        },
+        {
+          tag_name: "Android.v2.1.4",
+          name: "PotFlix v2.1.4",
+          published_at: "2026-09-05T00:00:00Z",
+          body: "Restored TMDB API key fallback, added Custom TMDB API Key setting under Settings > Metadata & TMDB, GPU hardware acceleration, and pull-down refresh.",
+          assets: [
+            { name: "potflix-arm64-v8a-release.apk", size: 54035194, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-arm64-v8a-release.apk" },
+            { name: "potflix-armeabi-v7a-release.apk", size: 49983896, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-armeabi-v7a-release.apk" },
+            { name: "potflix-x86_64-release.apk", size: 61019137, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-x86_64-release.apk" }
+          ]
+        },
+        {
+          tag_name: "Android.v2.1.3",
+          name: "PotFlix v2.1.3",
+          published_at: "2026-09-05T00:00:00Z",
+          body: "GPU Hardware acceleration with MediaCodec, black screen resume fix, pull-down to refresh across screens, and delete from Continue Watching.",
+          assets: [
+            { name: "potflix-arm64-v8a-release.apk", size: 54000000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-arm64-v8a-release.apk" },
+            { name: "potflix-armeabi-v7a-release.apk", size: 49900000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-armeabi-v7a-release.apk" },
+            { name: "potflix-x86_64-release.apk", size: 61000000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-x86_64-release.apk" }
+          ]
+        },
+        {
           tag_name: "Android.v2.1.2",
           name: "PotFlix v2.1.2",
           published_at: "2026-09-05T00:00:00Z",
-          body: "Architecture splits (~51MB ARM64, ~47MB ARMv7), Nagordola CDN streaming, vector logo branding, and player controls. (Notice: Dhakaflix users should stay on v2.1.1).",
+          body: "Architecture splits (~51MB ARM64, ~47MB ARMv7), Nagordola CDN streaming, vector logo branding, and player controls.",
           assets: [
-            { name: "potflix-arm64-v8a-release.apk", size: 53971200, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk" },
-            { name: "potflix-armeabi-v7a-release.apk", size: 49926400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk" },
-            { name: "potflix-universal-release.apk", size: 191462400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-universal-release.apk" }
+            { name: "potflix-arm64-v8a-release.apk", size: 53971200, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-arm64-v8a-release.apk" },
+            { name: "potflix-armeabi-v7a-release.apk", size: 49926400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-armeabi-v7a-release.apk" },
+            { name: "potflix-universal-release.apk", size: 191462400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-universal-release.apk" }
           ]
         },
         {
@@ -892,9 +1263,9 @@
         },
         {
           tag_name: "v2.0.0",
-          name: "PotFlix Desktop (Windows)",
+          name: "PotFlix Desktop v2.0.0 (Legacy Windows)",
           published_at: "2026-04-11T23:05:02Z",
-          body: "Windows desktop client with VLC integration.",
+          body: "Legacy Windows desktop client with VLC integration.",
           assets: [
             { name: "PotFlix.Setup.2.0.0.exe", size: 87960000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/v2.0.0/PotFlix.Setup.2.0.0.exe" }
           ]
@@ -913,12 +1284,41 @@
           }
         }
       } catch (err) {
-        console.warn('Could not fetch dynamic GitHub releases, using fallback cache:', err);
+        console.warn('Could not fetch dynamic GitHub releases, trying update.json fallback:', err);
+      }
+
+      // If GitHub releases API failed or is rate-limited, try update.json
+      if (!releases || releases.length === 0) {
+        try {
+          const uRes = await fetch('https://raw.githubusercontent.com/ReduanNurLabid/PotFlix/android/update.json');
+          if (uRes.ok) {
+            const uData = await uRes.json();
+            if (uData && uData.versionName) {
+              const uRelease = {
+                tag_name: "Android.v" + uData.versionName,
+                name: "PotFlix v" + uData.versionName,
+                published_at: new Date().toISOString(),
+                body: uData.releaseNotes || "Latest version update.",
+                assets: [
+                  { name: "potflix-arm64-v8a-release.apk", size: 54035194, browser_download_url: uData.apkUrlArm64 || uData.apkUrl },
+                  { name: "potflix-armeabi-v7a-release.apk", size: 49983896, browser_download_url: uData.apkUrlArmV7 },
+                  { name: "potflix-x86_64-release.apk", size: 61019137, browser_download_url: uData.apkUrlUniversal }
+                ]
+              };
+              releases = [fallbackReleases[0], uRelease, ...fallbackReleases.slice(2)];
+            }
+          }
+        } catch (err) {
+          console.warn('Could not fetch update.json:', err);
+        }
       }
 
       if (!releases || releases.length === 0) {
         releases = fallbackReleases;
       }
+
+      // Dynamically update the hero badge, sub-notes, and download links
+      updateHeroElements(releases);
 
       // Render release items
       listContainer.innerHTML = '';
@@ -926,15 +1326,21 @@
         const dateStr = rel.published_at ? new Date(rel.published_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
         const isLatest = (idx === 0);
         const title = rel.name || rel.tag_name;
-        const tag = rel.tag_name;
+        const tag = rel.tag_name || '';
         const bodyText = rel.body ? rel.body.trim().replace(/[#*`]/g, '').slice(0, 160) + (rel.body.length > 160 ? '...' : '') : 'Release update.';
+        const isAndroid = tag.startsWith('Android') || (rel.assets || []).some(a => a.name.endsWith('.apk'));
+        const platformBadge = isAndroid 
+          ? '<span style="font-size: 11px; color: #3ddc84; background: rgba(61,220,132,0.12); border: 1px solid rgba(61,220,132,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">📱 Android</span>' 
+          : '<span style="font-size: 11px; color: #00b0ff; background: rgba(0,176,255,0.12); border: 1px solid rgba(0,176,255,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">💻 Desktop</span>';
 
         let assetsHtml = '';
         if (rel.assets && rel.assets.length > 0) {
           assetsHtml = rel.assets.map(asset => {
             const sizeMb = asset.size ? (asset.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
-            const isApk = asset.name.endsWith('.apk');
-            const icon = isApk ? '📱' : '💻';
+            let icon = '📦';
+            if (asset.name.endsWith('.apk')) icon = '📱';
+            else if (asset.name.endsWith('.exe')) icon = '🪟';
+            else if (asset.name.endsWith('.tar.gz') || asset.name.endsWith('.zip')) icon = '🐧';
             return `
               <a href="${asset.browser_download_url}" class="asset-btn" download="${asset.name}" onclick="downloadDirect(event, this.href, '${asset.name}')">
                 <span>${icon}</span>
@@ -954,6 +1360,7 @@
             <div class="release-tag-group">
               <span class="release-version">${title}</span>
               ${isLatest ? '<span class="badge-latest">Latest</span>' : ''}
+              ${platformBadge}
               <span style="font-size: 11px; color: var(--text-muted); background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px;">${tag}</span>
             </div>
             <span class="release-date">${dateStr}</span>
@@ -971,16 +1378,19 @@
       }
     }
 
-    /* Seamless Direct APK Downloader (Bypasses popup / new tabs on mobile) */
+    /* Seamless Direct APK & Desktop Downloader (Bypasses popup / new tabs on mobile) */
     function downloadDirect(e, url, filename) {
       if (e) e.preventDefault();
 
-      // Visual feedback on main button
-      const mainLabel = document.getElementById('btn-main-label');
-      if (mainLabel && e && (e.currentTarget.id === 'download-main')) {
-        const originalText = mainLabel.textContent;
-        mainLabel.textContent = '⬇️ Starting Download...';
-        setTimeout(() => { mainLabel.textContent = originalText; }, 2500);
+      // Visual feedback on active button
+      const targetBtn = e ? e.currentTarget : null;
+      if (targetBtn) {
+        const span = targetBtn.querySelector('span');
+        if (span) {
+          const originalText = span.textContent;
+          span.textContent = '⬇️ Starting Download...';
+          setTimeout(() => { span.textContent = originalText; }, 2500);
+        }
       }
 
       // Method 1: Hidden iframe triggers browser download manager without tab navigation or popup window
@@ -1010,10 +1420,12 @@
       }, 250);
     }
 
-    // Automatically load releases when document loads
+    // Automatically detect platform and load releases when document loads
     window.addEventListener('DOMContentLoaded', () => {
+      autoDetectPlatform();
       loadReleases();
     });
   </script>
 </body>
+
 </html>
