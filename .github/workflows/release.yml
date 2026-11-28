@@ -40,9 +40,23 @@ jobs:
         run: |
           sed -i '/org.gradle.java.home/d' gradle.properties || true
 
+      - name: Restore Release Signing Key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is missing. Without a fixed key every release gets a random signature, users can't update in place and Google sign-in breaks."
+            exit 1
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > release.jks
+
       - name: Build Release APKs (Split architectures + Universal)
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          RELEASE_STORE_FILE: release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Verify Generated APK Outputs
@@ -55,6 +69,15 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare Release Notes (from update.json)
+        # The release description is what the in-app "Update available" dialog shows,
+        # so use the hand-written notes instead of auto-generated commit lists.
+        run: |
+          jq -r '.releaseNotes' update.json > release_notes.md
+          echo "" >> release_notes.md
+          echo "Download the APK for your phone below (most phones: arm64-v8a)." >> release_notes.md
+          cat release_notes.md
+
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -64,7 +87,8 @@ jobs:
             app/build/outputs/apk/release/potflix-arm64-v8a-release.apk
             app/build/outputs/apk/release/potflix-armeabi-v7a-release.apk
             app/build/outputs/apk/release/potflix-x86_64-release.apk
-          generate_release_notes: true
+          body_path: release_notes.md
+          generate_release_notes: false
           draft: false
           prerelease: false
         env:

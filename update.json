@@ -1,9 +1,9 @@
 {
-  "versionCode": 300,
-  "versionName": "3.0.0",
+  "versionCode": 310,
+  "versionName": "3.1.0",
   "apkUrl": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArm64": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArmV7": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk",
   "apkUrlUniversal": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk",
-  "releaseNotes": "PotFlix v3.0.0:\n• Complete Redesign: Modern glassmorphic Settings screen with categorized controls and Telegram community chat (https://t.me/PotFlixx)\n• Redesigned TMDB metadata modal and matching skeleton loading effects\n• Subtitle Player Fix: Full local .srt/.vtt file loading and dynamic subtitle overlay rendering\n• Authentication & Guest Mode: Onboarding sign-in prompt, one-tap Guest Mode, and Forgot Password recovery\n• Smart Network Detection: Clear Wi-Fi server reachability guidance and seamless Offline playback\n• Crash Fixes & Optimization: Fixed series/movies scrolling crash and enhanced 4K MediaCodec streaming"
+  "releaseNotes": "PotFlix v3.1.0:\n⚠ One-time reinstall needed: this version has a new permanent app signature. Uninstall the old PotFlix, then install this one. Future updates install normally.\n• DhakaFlix works again: fixed the library import that broke after Nagordola was added\n• Faster first start: the newest titles appear in seconds, the rest imports in the background\n• Smart sync: only checks what changed on the server (new movies, replaced releases, renamed series)\n• Dead links repair themselves when a release is replaced on the server\n• Google Sign-In: email/password is retired; old accounts move over and keep their data\n• Your watchlist and Continue Watching now restore after signing in\n• Community title fixes: correct a TMDB match once and everyone gets it\n• Fixed categories: South Indian, Foreign and IMDb Top 250 rows\n• Cleaner titles (no more \"01 - Iron Man\") and fixed Continue Watching titles/posters\n• Nagordola is no longer shown as reachable when it isn't\n• Android 15+ 16 KB page-size support (no more compatibility warning)"
 }

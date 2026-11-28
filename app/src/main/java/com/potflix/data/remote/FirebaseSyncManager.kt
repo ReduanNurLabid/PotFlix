@@ -58,6 +58,49 @@ class FirebaseSyncManager @Inject constructor() {
     val isUserLoggedIn: Boolean
         get() = auth.currentUser?.let { !it.isAnonymous } == true
 
+    /** Signed in with the old email/password method and not yet moved to Google. */
+    val needsGoogleMigration: Boolean
+        get() = auth.currentUser?.let { u ->
+            !u.isAnonymous &&
+                u.providerData.any { it.providerId == "password" } &&
+                u.providerData.none { it.providerId == "google.com" }
+        } == true
+
+    /**
+     * Signs in with a Google ID token.
+     *
+     * Guests and old email/password users are *linked* to Google instead of replaced, so they
+     * keep the same Firebase UID and therefore their synced history/watchlist. Email/password
+     * is then removed from the account (that method is being retired). If this Google account
+     * already belongs to another PotFlix user, we simply sign in to that one.
+     */
+    suspend fun signInWithGoogle(idToken: String): Result<Unit> {
+        val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
+        return try {
+            val current = auth.currentUser
+            val shouldLink = current != null &&
+                current.providerData.none { it.providerId == "google.com" } &&
+                (current.isAnonymous || current.providerData.any { it.providerId == "password" })
+            if (shouldLink) {
+                try {
+                    val linked = current!!.linkWithCredential(credential).await().user
+                    if (linked?.providerData?.any { it.providerId == "password" } == true) {
+                        try { linked.unlink("password").await() } catch (e: Exception) {
+                            Log.w("FirebaseSyncManager", "Could not remove password provider", e)
+                        }
+                    }
+                } catch (e: com.google.firebase.auth.FirebaseAuthUserCollisionException) {
+                    auth.signInWithCredential(credential).await()
+                }
+            } else {
+                auth.signInWithCredential(credential).await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
         return try {
             auth.sendPasswordResetEmail(email.trim()).await()
@@ -137,35 +180,68 @@ class FirebaseSyncManager @Inject constructor() {
             .addOnFailureListener { e -> Log.e("FirebaseSyncManager", "Failed to sync watchlist", e) }
     }
 
+    /**
+     * Shares a TMDB fix with everyone. One vote per signed-in user per title (doc id
+     * "<keyHash>_<uid>"), so nobody can overwrite someone else's vote and the most-voted match
+     * wins on every device (see CommunityCorrections). Guests can't vote: returns false.
+     */
     fun suggestTmdbCorrection(
         originalTitle: String,
         url: String,
         correctedTmdbId: Long,
         correctedTitle: String,
-        type: String
-    ) {
-        val uid = getUserId() ?: "anonymous"
-        val docId = try {
-            java.security.MessageDigest.getInstance("MD5")
-                .digest(url.toByteArray())
-                .joinToString("") { "%02x".format(it) }
-        } catch (e: Exception) {
-            url.hashCode().toString()
-        }
+        type: String,
+        posterUrl: String? = null,
+        overview: String? = null,
+        rating: Double? = null
+    ): Boolean {
+        val user = auth.currentUser
+        if (user == null || user.isAnonymous) return false
+        val key = CommunityCorrections.keyForUrl(url) ?: return false
 
         val data = mapOf(
+            "key" to key,
             "url" to url,
             "originalTitle" to originalTitle,
             "suggestedTmdbId" to correctedTmdbId,
             "suggestedTitle" to correctedTitle,
             "type" to type,
-            "submittedBy" to uid,
-            "timestamp" to com.google.firebase.Timestamp.now()
+            "poster" to posterUrl,
+            "overview" to overview,
+            "rating" to rating,
+            "submittedBy" to user.uid,
+            "timestamp" to com.google.firebase.firestore.FieldValue.serverTimestamp()
         )
 
-        firestore.collection("community_corrections").document(docId)
-            .set(data, SetOptions.merge())
-            .addOnSuccessListener { Log.d("FirebaseSyncManager", "Community TMDB correction submitted successfully") }
+        firestore.collection("community_corrections")
+            .document("${CommunityCorrections.hash(key)}_${user.uid}")
+            .set(data)
+            .addOnSuccessListener { Log.d("FirebaseSyncManager", "Community TMDB correction submitted") }
             .addOnFailureListener { e -> Log.e("FirebaseSyncManager", "Failed to submit TMDB correction", e) }
+        return true
     }
+
+    /**
+     * Downloads this account's synced history and watchlist (each entry as a field map), or
+     * null for guests. Before this existed, sync was upload-only and a reinstall lost everything.
+     */
+    suspend fun fetchCloudData(): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>>? {
+        val user = auth.currentUser ?: return null
+        if (user.isAnonymous) return null
+        val base = firestore.collection("users").document(user.uid).collection("data")
+        fun entries(doc: com.google.firebase.firestore.DocumentSnapshot): List<Map<String, Any?>> =
+            doc.data?.values?.mapNotNull { v ->
+                @Suppress("UNCHECKED_CAST")
+                (v as? Map<String, Any?>)?.takeIf { (it["url"] as? String).isNullOrBlank().not() }
+            } ?: emptyList()
+        return try {
+            entries(base.document("history").get().await()) to entries(base.document("watchlist").get().await())
+        } catch (e: Exception) {
+            Log.w("FirebaseSyncManager", "Cloud restore failed: ${e.message}")
+            null
+        }
+    }
+
+    /** Raw access for CommunityCorrections' incremental download. */
+    internal fun communityCorrections() = firestore.collection("community_corrections")
 }

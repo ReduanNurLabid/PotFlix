@@ -63,27 +63,7 @@ class OnboardingViewModel @Inject constructor(
 
         ServerConfig.BUILT_IN_SERVERS.forEach { server ->
             viewModelScope.launch(Dispatchers.IO) {
-                val isReachable = try {
-                    val urlStr = server.baseUrl.trimEnd('/') + if (server.type == com.potflix.data.local.preferences.ServerType.ALIST) "/api/fs/list" else "/"
-                    val url = URL(urlStr)
-                    val connection = url.openConnection() as HttpURLConnection
-                    
-                    if (server.type == com.potflix.data.local.preferences.ServerType.ALIST) {
-                        connection.requestMethod = "POST"
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        connection.doOutput = true
-                        connection.outputStream.write("{\"path\":\"/\",\"password\":\"\",\"page\":1,\"per_page\":10}".toByteArray())
-                    } else {
-                        connection.requestMethod = "HEAD"
-                    }
-                    
-                    connection.connectTimeout = 3000
-                    connection.readTimeout = 3000
-                    val code = connection.responseCode
-                    code in 200..299 || code == 405 || code == 403 
-                } catch (e: Exception) {
-                    false
-                }
+                val isReachable = com.potflix.util.ServerReachability.isReachable(server)
                 
                 withContext(Dispatchers.Main) {
                     val current = _serverStatuses.value.toMutableMap()
@@ -123,6 +103,13 @@ class OnboardingViewModel @Inject constructor(
                     val pct = workInfo.progress.getFloat("progress_pct", 0f)
                     _syncProgress.value = msg
                     _syncPercentage.value = pct / 100f
+
+                    // The newest titles are already in the DB: let the user into the app while
+                    // the rest of the library keeps importing in the background (WorkManager).
+                    if (workInfo.progress.getBoolean(SyncWorker.KEY_QUICK_READY, false) && !_onboardingComplete.value) {
+                        serverPreferences.setOnboardingCompleted(true)
+                        _onboardingComplete.value = true
+                    }
                 }
                 
                 if (workInfo.state == androidx.work.WorkInfo.State.SUCCEEDED) {

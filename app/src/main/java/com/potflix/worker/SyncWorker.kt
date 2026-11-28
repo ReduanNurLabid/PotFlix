@@ -16,6 +16,7 @@ import androidx.work.workDataOf
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.potflix.data.local.entity.PreCrawledMovie
+import androidx.room.withTransaction
 
 
 @HiltWorker
@@ -25,8 +26,136 @@ class SyncWorker @AssistedInject constructor(
     private val movieDao: MovieDao,
     private val api: PotFlixApi,
     private val serverPreferences: com.potflix.data.local.preferences.ServerPreferences,
-    private val aListScraper: com.potflix.data.remote.AListScraper
+    private val aListScraper: com.potflix.data.remote.AListScraper,
+    private val db: com.potflix.data.local.PotFlixDatabase
 ) : CoroutineWorker(context, workerParams) {
+
+    companion object {
+        /** Progress flag: the quick-start titles are in the DB, so the UI can stop blocking. */
+        const val KEY_QUICK_READY = "quick_ready"
+        private const val QUICK_START_PER_FILE = 40
+        private const val IMPORT_CHUNK = 500
+    }
+
+    private fun dhakaFlixSync() = DhakaFlixSync(applicationContext, db, movieDao, api) { msg, pct ->
+        setProgress(workDataOf("progress_msg" to msg, "progress_pct" to pct, KEY_QUICK_READY to true))
+    }
+
+    private fun isTvFile(file: String) =
+        file.startsWith("tvshows") || file.contains("anime") && file.contains("tv")
+
+    private fun readBundledFile(serverFolder: String, file: String): List<PreCrawledMovie>? = try {
+        applicationContext.assets.open("database/$serverFolder/$file").use { input ->
+            java.io.InputStreamReader(input, Charsets.UTF_8).use { reader ->
+                val type = object : TypeToken<List<PreCrawledMovie>>() {}.type
+                Gson().fromJson<List<PreCrawledMovie>>(reader, type)
+            }
+        }
+    } catch (e: Exception) {
+        Log.e("SyncWorker", "Failed to read bundled file $file", e)
+        null
+    }
+
+    /**
+     * Imports the bundled JSON library in two passes:
+     *  1. Quick start: the newest titles of every file, so Home has content within seconds
+     *     and onboarding can move on (signalled with [KEY_QUICK_READY]).
+     *  2. Everything else, in chunked transactions, with progress weighted by title count.
+     * Inserts are idempotent (deduped), so a restarted worker simply continues.
+     */
+    private suspend fun importBundledLibrary(serverFolder: String, jsonFiles: List<String>) {
+        setProgress(workDataOf("progress_msg" to "Preparing your library...", "progress_pct" to 0f))
+
+        // Pass 1: quick start
+        val counts = mutableMapOf<String, Int>()
+        for (file in jsonFiles) {
+            val items = readBundledFile(serverFolder, file) ?: continue
+            counts[file] = items.size
+            val newest = items
+                .sortedByDescending { it.year?.take(4)?.toIntOrNull() ?: 0 }
+                .take(QUICK_START_PER_FILE)
+            try {
+                db.withTransaction { insertPreCrawledItems(newest, isTvFile(file)) }
+            } catch (e: Exception) {
+                Log.e("SyncWorker", "Quick-start import failed for $file", e)
+            }
+        }
+
+        val total = counts.values.sum().coerceAtLeast(1)
+        var done = 0
+        setProgress(workDataOf(
+            "progress_msg" to "Importing library... 0 / $total titles",
+            "progress_pct" to 0f,
+            KEY_QUICK_READY to true
+        ))
+
+        // Pass 2: full import. One bad file must not abort the others.
+        for (file in jsonFiles) {
+            if (file !in counts) continue
+            val items = readBundledFile(serverFolder, file) ?: continue
+            val isTv = isTvFile(file)
+            for (chunk in items.chunked(IMPORT_CHUNK)) {
+                try {
+                    db.withTransaction { insertPreCrawledItems(chunk, isTv) }
+                } catch (e: Exception) {
+                    Log.e("SyncWorker", "Failed to import a chunk of $file", e)
+                }
+                done += chunk.size
+                setProgress(workDataOf(
+                    "progress_msg" to "Importing library... $done / $total titles",
+                    "progress_pct" to (done * 100f / total),
+                    KEY_QUICK_READY to true
+                ))
+            }
+        }
+    }
+
+    /** Must run inside a transaction for speed. Same dedupe rules as before for both sources. */
+    private suspend fun insertPreCrawledItems(items: List<PreCrawledMovie>, isTv: Boolean) {
+        for (raw in items) {
+            val item = raw.copy(title = com.potflix.util.TitleCleaner.clean(raw.title))
+            if (isTv) {
+                val exists = movieDao.searchMovies(item.title)
+                    .any { it.movie.category == item.category && it.movie.title.equals(item.title, ignoreCase = true) }
+                if (exists) continue
+                val movieId = movieDao.insertMovie(
+                    com.potflix.data.local.entity.MovieEntity(
+                        title = item.title,
+                        year = item.year ?: "",
+                        posterUrl = item.posterUrl,
+                        category = item.category,
+                        region = "English", // Defaulting to English as fallback
+                        tmdbId = item.tmdbId,
+                        overview = item.overview,
+                        rating = item.rating?.takeIf { it > 0.0 }
+                    )
+                )
+                if (movieId > 0) insertMissingVideos(movieId, item)
+            } else {
+                val existing = movieDao.getMovieIdByTitleAndYear(item.title, item.year ?: "")
+                if (existing != null) {
+                    // Adds the other quality (DhakaFlix lists 720p/1080p separately) and
+                    // repairs movies saved without a video by the old importer.
+                    insertMissingVideos(existing, item)
+                    continue
+                }
+                val movieId = movieDao.insertMovie(
+                    com.potflix.data.local.entity.MovieEntity(
+                        title = item.title,
+                        year = item.year ?: "",
+                        posterUrl = item.posterUrl,
+                        category = item.category,
+                        region = null,
+                        tmdbId = item.tmdbId,
+                        overview = item.overview,
+                        rating = item.rating?.takeIf { it > 0.0 },
+                        isImdbTop250 = item.category == "IMDB Top 250"
+                    )
+                )
+                if (movieId > 0) insertMissingVideos(movieId, item)
+            }
+        }
+    }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
@@ -50,8 +179,11 @@ class SyncWorker @AssistedInject constructor(
                 // AUTOMATIC FETCHING
                 setProgress(workDataOf("progress_msg" to "Discovering server content...", "progress_pct" to 0f))
                 
-                // 1. If Initial Load, Try to load all JSON files from assets/database/{serverFolder}
-                if (isInitialLoad) {
+                // 1. If Initial Load, Try to load all JSON files from assets/database/{serverFolder}.
+                // Also do it when the library is (nearly) empty, so users whose first import
+                // failed get a full library back from a normal "Sync" in Settings.
+                val libraryIsEmpty = try { movieDao.getMovieCount() < 50 } catch (e: Exception) { false }
+                if (isInitialLoad || libraryIsEmpty) {
                     try {
                         val server = serverPreferences.activeServer.value
                         val serverFolder = if (server.type == com.potflix.data.local.preferences.ServerType.ALIST) "nagordola" else "dhakaflix"
@@ -60,20 +192,14 @@ class SyncWorker @AssistedInject constructor(
                         
                         if (jsonFiles.isNotEmpty()) {
                             Log.d("SyncWorker", "Found ${jsonFiles.size} pre-crawled database files. Bypassing live discovery.")
-                            val pctPerFile = 100f / jsonFiles.size
-                            for ((i, file) in jsonFiles.withIndex()) {
-                                val categoryName = file.removeSuffix(".json").replace("_", "-")
-                                val isTv = file.startsWith("tvshows") || file.contains("anime") && file.contains("tv")
-                                val startPct = i * pctPerFile
-                                val endPct = (i + 1) * pctPerFile
-                                
-                                if (isTv) {
-                                    syncTvSeries(categoryName, "")
-                                } else {
-                                    syncMovies(categoryName, "", emptyList(), startPct, endPct, isFullSync = true)
-                                }
+                            importBundledLibrary(serverFolder, jsonFiles)
+                            LibraryMaintenance.cleanNumberedTitles(db, movieDao)
+                            if (serverFolder == "dhakaflix") {
+                                DhakaFlixSync.fixCategories(movieDao)
+                                // Catch up on what changed on the server after the bundle was made.
+                                try { dhakaFlixSync().run() } catch (e: Exception) { Log.e("SyncWorker", "Catch-up sync failed", e) }
                             }
-                            setProgress(workDataOf("progress_msg" to "Sync completed successfully!", "progress_pct" to 100f))
+                            setProgress(workDataOf("progress_msg" to "Sync completed successfully!", "progress_pct" to 100f, KEY_QUICK_READY to true))
                             return@withContext Result.success()
                         }
                     } catch (e: Exception) {
@@ -113,23 +239,12 @@ class SyncWorker @AssistedInject constructor(
                         currentPct += pctPerBase
                     }
                 } else if (server.type == com.potflix.data.local.preferences.ServerType.FTP) {
-                    val ftpBase = server.baseUrl
-                    val bases = listOf(
-                        "Hollywood" to "${ftpBase}English%20Movies/",
-                        "Bollywood" to "${ftpBase}Hindi%20Movies/",
-                        "Animation" to "${ftpBase}Animation%20Movies/",
-                        "South Indian" to "${ftpBase}South%20Indian%20Movies/"
-                    )
-                    var currentPct = 10f
-                    val pctPerBase = 60f / bases.size
-                    for ((catName, baseUrl) in bases) {
-                        syncMovies(catName, baseUrl, listOf("2026", "2025", "2024", "2023"), currentPct, currentPct + pctPerBase, isFullSync)
-                        currentPct += pctPerBase
-                    }
-                    syncTvSeries("TV Series", "${ftpBase}TV-WEB-Series/")
+                    // DhakaFlix: only look at folders changed since the last sync.
+                    dhakaFlixSync().run()
                 }
             }
 
+            LibraryMaintenance.cleanNumberedTitles(db, movieDao)
             setProgress(workDataOf("progress_msg" to "Sync completed successfully!", "progress_pct" to 100f))
             Log.d("SyncWorker", "Background sync completed successfully")
             Result.success()
@@ -156,6 +271,21 @@ class SyncWorker @AssistedInject constructor(
         }
     }
 
+    private suspend fun insertMissingVideos(movieId: Long, item: PreCrawledMovie) {
+        for (v in item.resolvedVideos()) {
+            if (movieDao.countVideoForMovie(movieId, v.url) == 0) {
+                movieDao.insertVideo(
+                    com.potflix.data.local.entity.VideoEntity(
+                        movieId = movieId,
+                        quality = v.quality,
+                        url = v.url,
+                        fileName = v.name
+                    )
+                )
+            }
+        }
+    }
+
     private suspend fun syncMovies(categoryName: String, baseUrl: String, yearsToSync: List<String>, basePct: Float = 0f, maxPct: Float = 100f, isFullSync: Boolean = false) {
         val preCrawled = getPreCrawledData(categoryName)
         if (preCrawled != null && preCrawled.isNotEmpty()) {
@@ -163,42 +293,12 @@ class SyncWorker @AssistedInject constructor(
             setProgress(workDataOf("progress_msg" to "Importing $categoryName...", "progress_pct" to basePct))
             
             val toProcess = if (isFullSync) preCrawled else preCrawled.take(30)
-            val pctPerMovie = (maxPct - basePct) / Math.max(1, toProcess.size)
-            
-            for ((index, item) in toProcess.withIndex()) {
-                val existing = movieDao.getMovieIdByTitleAndYear(item.title, item.year ?: "")
-                if (existing == null) {
-                    val movieId = movieDao.insertMovie(
-                        com.potflix.data.local.entity.MovieEntity(
-                            title = item.title,
-                            year = item.year ?: "",
-                            posterUrl = item.posterUrl,
-                            category = item.category,
-                            region = null,
-                            tmdbId = item.tmdbId,
-                            overview = item.overview,
-                            rating = item.rating?.takeIf { it > 0.0 },
-                            isImdbTop250 = item.category == "IMDB Top 250"
-                        )
-                    )
-                    if (movieId > 0) {
-                        if (item.videos.isNotEmpty()) {
-                            for (v in item.videos) {
-                                movieDao.insertVideo(
-                                    com.potflix.data.local.entity.VideoEntity(
-                                        movieId = movieId,
-                                        quality = v.quality,
-                                        url = v.url,
-                                        fileName = v.name
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-                if (index % 10 == 0) {
-                    setProgress(workDataOf("progress_msg" to "Importing $categoryName...", "progress_pct" to (basePct + (index * pctPerMovie))))
-                }
+            var done = 0
+            for (chunk in toProcess.chunked(IMPORT_CHUNK)) {
+                db.withTransaction { insertPreCrawledItems(chunk, isTv = false) }
+                done += chunk.size
+                val pct = basePct + (maxPct - basePct) * done / Math.max(1, toProcess.size)
+                setProgress(workDataOf("progress_msg" to "Importing $categoryName...", "progress_pct" to pct))
             }
             return
         }
@@ -343,36 +443,8 @@ class SyncWorker @AssistedInject constructor(
             Log.d("SyncWorker", "Using pre-crawled database for TV Series: $categoryName")
             setProgress(workDataOf("progress_msg" to "Importing $categoryName...", "progress_pct" to 90f))
             
-            for (item in preCrawled) {
-                val existingSearch = movieDao.searchMovies(item.title)
-                val exists = existingSearch.any { it.movie.category == categoryName && it.movie.title.equals(item.title, ignoreCase = true) }
-                
-                if (!exists) {
-                    val movieId = movieDao.insertMovie(
-                        com.potflix.data.local.entity.MovieEntity(
-                            title = item.title,
-                            year = item.year ?: "",
-                            posterUrl = item.posterUrl,
-                            category = item.category,
-                            region = "English", // Defaulting to English as fallback
-                            tmdbId = item.tmdbId,
-                            overview = item.overview,
-                            rating = item.rating?.takeIf { it > 0.0 }
-                        )
-                    )
-                    if (movieId > 0) {
-                        for (v in item.videos) {
-                            movieDao.insertVideo(
-                                com.potflix.data.local.entity.VideoEntity(
-                                    movieId = movieId,
-                                    quality = v.quality,
-                                    url = v.url,
-                                    fileName = v.name
-                                )
-                            )
-                        }
-                    }
-                }
+            for (chunk in preCrawled.chunked(IMPORT_CHUNK)) {
+                db.withTransaction { insertPreCrawledItems(chunk, isTv = true) }
             }
             return
         }

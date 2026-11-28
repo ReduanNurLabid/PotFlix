@@ -68,6 +68,13 @@ class DetailViewModel @Inject constructor(
         _selectedSeasonIndex.value = index
     }
 
+    /**
+     * Stable identity for watch history. The movie's `url` gets replaced by the resolved stream
+     * URL after loading, so the player must report progress under this key instead, or history
+     * ends up with a second, title-less entry.
+     */
+    val historyUrl: String get() = initialMovie.url
+
     fun onPlayStarted() {
         viewModelScope.launch {
             repository.addToWatchHistory(initialMovie)
@@ -212,12 +219,15 @@ class DetailViewModel @Inject constructor(
                 _movie.value = updatedMovie
 
                 // Upload community correction to Firestore centrally
-                firebaseSyncManager.suggestTmdbCorrection(
+                val shared = firebaseSyncManager.suggestTmdbCorrection(
                     originalTitle = initialMovie.title,
                     url = initialMovie.url,
                     correctedTmdbId = tmdbId,
                     correctedTitle = newTitle,
-                    type = type
+                    type = type,
+                    posterUrl = newPoster,
+                    overview = newOverview,
+                    rating = newRating
                 )
 
                 // If TV, enrich episodes with new TMDB ID
@@ -226,7 +236,12 @@ class DetailViewModel @Inject constructor(
                 }
 
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    android.widget.Toast.makeText(context, "TMDB matched to \"$newTitle\"! Community suggestion submitted.", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(
+                        context,
+                        if (shared) "Matched to \"$newTitle\" and shared with the community. Thanks!"
+                        else "Matched to \"$newTitle\" on this device. Sign in with Google to share fixes with everyone.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
                 }
             } else {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {

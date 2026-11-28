@@ -80,4 +80,15 @@ object NetworkModule {
     fun provideAListScraper(okHttpClient: OkHttpClient): com.potflix.data.remote.AListScraper {
         return com.potflix.data.remote.AListScraper(okHttpClient, "https://cdn.nagordola.com.bd/")
     }
+
+    @Provides
+    @Singleton
+    fun provideTheIntroDbApi(okHttpClient: OkHttpClient): com.potflix.data.remote.TheIntroDbApi {
+        return Retrofit.Builder()
+            .baseUrl(com.potflix.data.remote.TheIntroDbApi.BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create())
+            .build()
+            .create(com.potflix.data.remote.TheIntroDbApi::class.java)
+    }
 }

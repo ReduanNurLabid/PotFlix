@@ -95,6 +95,76 @@ interface MovieDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertVideo(video: com.potflix.data.local.entity.VideoEntity)
 
+    // ---- Incremental DhakaFlix sync & category fixes ----
+
+    @Query("SELECT url FROM videos WHERE url LIKE 'http://172.16.50.%'")
+    suspend fun getDhakaFlixVideoUrls(): List<String>
+
+    @Query("SELECT id, title, year, category FROM movies")
+    suspend fun getMovieKeys(): List<com.potflix.data.local.entity.MovieKey>
+
+    @Query("SELECT * FROM videos WHERE movie_id = :movieId")
+    suspend fun getVideosForMovie(movieId: Long): List<com.potflix.data.local.entity.VideoEntity>
+
+    @Query("DELETE FROM videos WHERE id = :videoId")
+    suspend fun deleteVideoById(videoId: Long)
+
+    /** Re-labels movies that only live under [urlPrefix] (e.g. South Indian files tagged "Hollywood"). */
+    @Query("""
+        UPDATE movies SET category = :newCategory
+        WHERE category = :oldCategory
+          AND id IN (SELECT movie_id FROM videos WHERE url LIKE :urlPrefix || '%')
+          AND id NOT IN (SELECT movie_id FROM videos WHERE url LIKE '%/English%20Movies%')
+    """)
+    suspend fun relabelCategoryByUrlPrefix(urlPrefix: String, oldCategory: String, newCategory: String): Int
+
+    @Query("UPDATE movies SET is_imdb_top_250 = 1 WHERE is_imdb_top_250 = 0 AND id IN (SELECT movie_id FROM videos WHERE url LIKE :urlPrefix || '%')")
+    suspend fun flagImdbTop250ByUrlPrefix(urlPrefix: String): Int
+
+    // ---- Title cleanup ----
+
+    @Query("SELECT id, title, year, category FROM movies WHERE title GLOB '[0-9]*'")
+    suspend fun getNumberLedMovieKeys(): List<com.potflix.data.local.entity.MovieKey>
+
+    @Query("SELECT id FROM movies WHERE title = :title AND year = :year AND id != :excludeId LIMIT 1")
+    suspend fun findOtherMovieId(title: String, year: String?, excludeId: Long): Long?
+
+    @Query("UPDATE movies SET title = :title WHERE id = :movieId")
+    suspend fun updateTitle(movieId: Long, title: String)
+
+    @Query("UPDATE videos SET movie_id = :toMovieId WHERE movie_id = :fromMovieId")
+    suspend fun moveVideos(fromMovieId: Long, toMovieId: Long)
+
+    @Query("DELETE FROM movie_genres WHERE movie_id = :movieId")
+    suspend fun deleteGenreRefs(movieId: Long)
+
+    @Query("DELETE FROM movies WHERE id = :movieId")
+    suspend fun deleteMovieById(movieId: Long)
+
+    // ---- Community corrections ----
+
+    @Query("SELECT m.id, m.title, m.year, m.category FROM movies m WHERE m.id IN (SELECT movie_id FROM videos WHERE url = :url)")
+    suspend fun getMovieKeysByVideoUrl(url: String): List<com.potflix.data.local.entity.MovieKey>
+
+    @Query("SELECT movie_id AS movieId, url FROM videos")
+    suspend fun getAllVideoLinks(): List<com.potflix.data.local.entity.VideoLink>
+
+    @Query("UPDATE movies SET title = :title, tmdb_id = :tmdbId, poster_url = COALESCE(:posterUrl, poster_url), overview = COALESCE(:overview, overview), rating = COALESCE(:rating, rating) WHERE id = :movieId")
+    suspend fun applyCommunityMatch(movieId: Long, title: String, tmdbId: Long, posterUrl: String?, overview: String?, rating: Double?)
+
+    @Query("SELECT COUNT(*) FROM movies WHERE is_imdb_top_250 = 1")
+    suspend fun getImdbTop250Count(): Int
+
+    @Transaction
+    @Query("SELECT m.* FROM movies m JOIN videos v ON m.id = v.movie_id WHERE v.url = :url LIMIT 1")
+    suspend fun getMovieByVideoUrl(url: String): MovieWithDetails?
+
+    @Query("UPDATE videos SET url = :newUrl, file_name = :newFileName WHERE url = :oldUrl")
+    suspend fun replaceVideoUrl(oldUrl: String, newUrl: String, newFileName: String)
+
+    @Query("SELECT COUNT(*) FROM videos WHERE movie_id = :movieId AND url = :url")
+    suspend fun countVideoForMovie(movieId: Long, url: String): Int
+
     @Query("SELECT id FROM movies WHERE title = :title AND year = :year LIMIT 1")
     suspend fun getMovieIdByTitleAndYear(title: String, year: String?): Long?
 

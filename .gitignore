@@ -27,3 +27,8 @@ ftp_crawler/backups/
 *.apk
 app/release/
 potflix_windows_ref/
+
+# Keystore backups made by scripts/setup-release-signing.ps1 and Firebase admin keys
+*.jks.old-*
+*firebase-adminsdk*.json
+release.jks

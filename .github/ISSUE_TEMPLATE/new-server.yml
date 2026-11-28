@@ -1,0 +1,54 @@
+name: "🔌 Add my ISP's media server"
+description: Help us support the BDIX/FTP media server on your ISP's network
+title: "[Server] <ISP name> – <server name>"
+labels: ["new-server"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! The maintainer usually **can't reach your ISP's server** (BDIX servers only
+        work inside that ISP's network), so the most useful thing you can send is a probe report made
+        **on your network**.
+
+        1. Download [`scripts/probe-server.ps1`](https://github.com/ReduanNurLabid/PotFlix/blob/android/scripts/probe-server.ps1)
+        2. On Windows, run: `powershell -ExecutionPolicy Bypass -File probe-server.ps1 -Url "http://YOUR-SERVER/"`
+        3. Paste the contents of the `server-report.md` it creates below.
+
+        It only reads public directory pages, like your browser does. It uploads nothing.
+  - type: input
+    id: isp
+    attributes:
+      label: ISP name
+      placeholder: e.g. Link3, Carnival, Amber IT
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Server address
+      description: The page you open in a browser to browse movies.
+      placeholder: http://172.16.x.x/  or  http://ftp.yourisp.net/
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Probe report
+      description: Paste the whole server-report.md here.
+      render: markdown
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I can play a video from this server in VLC or a browser on this network.
+          required: true
+        - label: The server is free for the ISP's customers (no login or paid account needed).
+          required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Other servers on your ISP, which folders matter most, whether you can test builds, etc.

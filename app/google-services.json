@@ -13,7 +13,28 @@
           "package_name": "com.potflix"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "790517802058-ev6hidfggiau5dg6k4j646k233mibth9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.potflix",
+            "certificate_hash": "bfb5bd37f0449167d01994b6f217d3f0dcd361fc"
+          }
+        },
+        {
+          "client_id": "790517802058-sptcpanndotp643mnm7d7c1jlgq19k8l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.potflix",
+            "certificate_hash": "ee36356cf8ad215c88b6961994ab7ca270def216"
+          }
+        },
+        {
+          "client_id": "790517802058-ikj1niq43cco9b4n9ivgtdqp9dupcdre.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCuutWwzH_Szj2m-lWkH5Da2GqpTDwqXZk"
@@ -21,7 +42,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "790517802058-ikj1niq43cco9b4n9ivgtdqp9dupcdre.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

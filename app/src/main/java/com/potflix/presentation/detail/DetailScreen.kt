@@ -90,7 +90,7 @@ fun DetailScreen(
     val actuallyPlayVideo = { streamUrl: String, title: String ->
         isPlayingTrailer = false
         val pos = movie?.playbackPosition ?: 0L
-        val movieUrl = movie?.url ?: streamUrl
+        val movieUrl = viewModel.historyUrl.ifEmpty { movie?.url ?: streamUrl }
         navController.navigate(Screen.Player.createRoute(movieUrl, streamUrl, title, pos))
     }
 
@@ -374,7 +374,7 @@ fun DetailScreen(
                             } else if (movieDownload.status == com.potflix.service.DownloadService.STATUS_SUCCESSFUL) {
                                 val streamUrl = movieDownload.localUri
                                 if (streamUrl != null) {
-                                    val movieUrl = movie?.url ?: streamUrl
+                                    val movieUrl = viewModel.historyUrl.ifEmpty { movie?.url ?: streamUrl }
                                     navController.navigate(Screen.Player.createRoute(movieUrl, streamUrl, movieDownload.title))
                                 }
                             } else {

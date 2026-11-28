@@ -19,8 +19,63 @@ import com.potflix.data.local.entity.toLocalMovieEntity
 class HomeViewModel @Inject constructor(
     private val repository: MovieRepository,
     private val watchlistRepository: WatchlistRepository,
-    private val application: android.app.Application
+    private val application: android.app.Application,
+    private val db: com.potflix.data.local.PotFlixDatabase,
+    private val movieDao: com.potflix.data.local.dao.MovieDao,
+    private val communityCorrections: com.potflix.data.remote.CommunityCorrections,
+    private val firebaseSyncManager: com.potflix.data.remote.FirebaseSyncManager,
+    private val cloudRestore: com.potflix.data.repository.CloudRestore
 ) : ViewModel() {
+
+    /** Newer release found by the automatic daily check (shown as a dialog on Home). */
+    private val _updateAvailable = MutableStateFlow<com.potflix.presentation.settings.AppUpdate?>(null)
+    val updateAvailable = _updateAvailable.asStateFlow()
+
+    fun dismissUpdate() {
+        _updateAvailable.value = null
+    }
+
+    private fun checkForUpdateDaily() {
+        val prefs = application.getSharedPreferences("potflix_prefs", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_update_check", 0L) < 24 * 60 * 60 * 1000L) return
+        viewModelScope.launch {
+            val update = com.potflix.util.UpdateChecker.check()
+            prefs.edit().putLong("last_update_check", now).apply()
+            if (update != null) _updateAvailable.value = update
+        }
+    }
+
+    /** Old email/password users get asked to move to Google sign-in. */
+    private val _needsGoogleMigration = MutableStateFlow(firebaseSyncManager.needsGoogleMigration)
+    val needsGoogleMigration = _needsGoogleMigration.asStateFlow()
+
+    fun refreshMigrationState() {
+        _needsGoogleMigration.value = firebaseSyncManager.needsGoogleMigration
+    }
+
+    fun dismissGoogleMigration() {
+        _needsGoogleMigration.value = false
+    }
+
+    fun migrateToGoogle(activityContext: android.content.Context) {
+        viewModelScope.launch {
+            val token = com.potflix.util.GoogleSignInHelper.getIdToken(activityContext)
+            token.onSuccess { idToken ->
+                firebaseSyncManager.signInWithGoogle(idToken)
+                    .onSuccess {
+                        try { cloudRestore.restore() } catch (e: Exception) { /* not fatal */ }
+                        _needsGoogleMigration.value = false
+                        _toastMessage.value = "Your account now uses Google sign-in"
+                    }
+                    .onFailure { _toastMessage.value = it.localizedMessage ?: "Google sign-in failed" }
+            }.onFailure {
+                if (it !is com.potflix.util.GoogleSignInHelper.CancelledException) {
+                    _toastMessage.value = it.localizedMessage ?: "Google sign-in failed"
+                }
+            }
+        }
+    }
 
     private val _categories = MutableStateFlow<List<Category>>(emptyList())
     val categories = _categories.asStateFlow()
@@ -39,6 +94,7 @@ class HomeViewModel @Inject constructor(
     
     val isSyncing = MutableStateFlow(false)
     val syncProgress = MutableStateFlow("Syncing Database...")
+    private var reloadedForQuickStart = false
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage = _toastMessage.asStateFlow()
@@ -70,7 +126,17 @@ class HomeViewModel @Inject constructor(
         }
         
         loadHomeData()
-        
+        checkForUpdateDaily()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try { cloudRestore.restore() } catch (e: Exception) { /* offline or guest */ }
+            repository.repairWatchHistory()
+            // Cheap library fixes for existing installs + community TMDB fixes (throttled).
+            val cleaned = com.potflix.worker.LibraryMaintenance.cleanNumberedTitles(db, movieDao)
+            com.potflix.worker.DhakaFlixSync.fixCategories(movieDao)
+            val applied = try { communityCorrections.pullAndApply() } catch (e: Exception) { 0 }
+            if (cleaned > 0 || applied > 0) loadHomeData()
+        }
+
         androidx.work.WorkManager.getInstance(application)
             .getWorkInfosForUniqueWorkLiveData("ManualSync")
             .observeForever { workInfos ->
@@ -82,10 +148,21 @@ class HomeViewModel @Inject constructor(
                                        
                 val wasSyncing = isSyncing.value
                 isSyncing.value = currentlySyncing
-                
+
+                if (workInfo.state == androidx.work.WorkInfo.State.RUNNING) {
+                    workInfo.progress.getString("progress_msg")?.let { syncProgress.value = it }
+                    // Background import: show the quick-start titles as soon as they exist.
+                    val quickReady = workInfo.progress.getBoolean(com.potflix.worker.SyncWorker.KEY_QUICK_READY, false)
+                    if (quickReady && !reloadedForQuickStart) {
+                        reloadedForQuickStart = true
+                        loadHomeData()
+                    }
+                }
+
                 if (wasSyncing && !currentlySyncing) {
                     // Sync just finished, reload data
                     loadHomeData()
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { repository.repairWatchHistory() }
                 }
             }
     }

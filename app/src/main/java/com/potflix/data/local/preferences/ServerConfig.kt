@@ -12,7 +12,7 @@ data class ServerConfig(
     companion object {
         val DHAKAFLIX = ServerConfig(
             id = "dhakaflix",
-            name = "Dhakaflix (Local)",
+            name = "DhakaFlix (BDIX)",
             baseUrl = "http://172.16.50.4/", // Not strictly used for rewriting since paths already contain IPs
             type = ServerType.FTP,
             isBuiltIn = true
@@ -20,7 +20,7 @@ data class ServerConfig(
 
         val NAGORDOLA = ServerConfig(
             id = "nagordola",
-            name = "Nagordola CDN",
+            name = "Nagordola (BDIX)",
             baseUrl = "https://cdn.nagordola.com.bd/",
             type = ServerType.ALIST,
             isBuiltIn = true

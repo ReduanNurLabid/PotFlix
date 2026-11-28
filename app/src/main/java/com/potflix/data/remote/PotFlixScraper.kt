@@ -16,7 +16,9 @@ data class ScrapedEntry(
     val type: String? = null,
     val quality: String? = null,
     val isDualAudio: Boolean = false,
-    val seriesInfo: String? = null
+    val seriesInfo: String? = null,
+    /** Last-modified time from the h5ai listing ("yyyy-MM-dd HH:mm", server clock), if shown. */
+    val modified: String? = null
 )
 
 interface DirectoryScraper {
@@ -70,7 +72,11 @@ object PotFlixScraper : DirectoryScraper {
                     text.trim()
                 }
 
-                val entry = parseMovieName(name, fullUrl, isDirectory)
+                // h5ai fallback table: <td class="fb-n"><a/></td><td class="fb-d">date</td>
+                val modified = link.parent()?.nextElementSibling()
+                    ?.takeIf { it.hasClass("fb-d") }?.text()?.trim()?.takeIf { it.isNotEmpty() }
+
+                val entry = parseMovieName(name, fullUrl, isDirectory).copy(modified = modified)
                 entries.add(entry)
             }
 
@@ -86,7 +92,8 @@ object PotFlixScraper : DirectoryScraper {
         // Remove file extension if present
         var name = folderName.replace(Regex("\\.[a-zA-Z0-9]{2,4}$"), "")
         // Strip numbering prefixes like "003. " or "22 - "
-        name = name.replace(Regex("^\\d{1,4}\\s*[\\.\\-]\\s*"), "")
+        // Only collection numbering; the old "^\d{1,4}[.-]" rule also ate real titles ("1-800-...").
+        name = com.potflix.util.TitleCleaner.clean(name)
 
         var isVideo = false
         var isImage = false

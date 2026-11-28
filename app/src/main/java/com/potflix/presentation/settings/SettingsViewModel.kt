@@ -172,27 +172,7 @@ class SettingsViewModel @Inject constructor(
         }
         _toastMessage.value = "Testing connection to ${server.name}..."
         viewModelScope.launch(Dispatchers.IO) {
-            val isReachable = try {
-                val urlStr = server.baseUrl.trimEnd('/') + if (server.type == com.potflix.data.local.preferences.ServerType.ALIST) "/api/fs/list" else "/"
-                val url = java.net.URL(urlStr)
-                val connection = url.openConnection() as java.net.HttpURLConnection
-                
-                if (server.type == com.potflix.data.local.preferences.ServerType.ALIST) {
-                    connection.requestMethod = "POST"
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.doOutput = true
-                    connection.outputStream.write("{\"path\":\"/\",\"password\":\"\",\"page\":1,\"per_page\":10}".toByteArray())
-                } else {
-                    connection.requestMethod = "HEAD"
-                }
-                
-                connection.connectTimeout = 3000
-                connection.readTimeout = 3000
-                val code = connection.responseCode
-                code in 200..299 || code == 405 || code == 403 
-            } catch (e: Exception) {
-                false
-            }
+            val isReachable = com.potflix.util.ServerReachability.isReachable(server)
             
             withContext(Dispatchers.Main) {
                 if (!isReachable) {
@@ -275,137 +255,16 @@ class SettingsViewModel @Inject constructor(
     val updateAvailable: StateFlow<AppUpdate?> = _updateAvailable.asStateFlow()
 
     fun checkForUpdates() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val client = okhttp3.OkHttpClient.Builder()
-                .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
-
-            // 1. Try querying GitHub Releases API for the latest published release
-            try {
-                val ghUrl = "https://api.github.com/repos/ReduanNurLabid/PotFlix/releases/latest"
-                val ghRequest = okhttp3.Request.Builder()
-                    .url(ghUrl)
-                    .header("Accept", "application/vnd.github.v3+json")
-                    .header("User-Agent", "PotFlix-Android-App")
-                    .build()
-
-                val ghResponse = client.newCall(ghRequest).execute()
-                if (ghResponse.isSuccessful) {
-                    val bodyStr = ghResponse.body?.string()
-                    if (!bodyStr.isNullOrBlank()) {
-                        val json = com.google.gson.JsonParser.parseString(bodyStr).asJsonObject
-                        val tagName = json.get("tag_name")?.asString ?: ""
-                        val releaseName = json.get("name")?.asString ?: tagName
-                        val releaseBody = json.get("body")?.asString ?: "New version available with improvements and fixes."
-
-                        if (isNewerVersion(tagName, com.potflix.BuildConfig.VERSION_NAME)) {
-                            val assetsArray = json.getAsJsonArray("assets")
-                            var arm64Url: String? = null
-                            var armV7Url: String? = null
-                            var universalUrl: String? = null
-                            var defaultApkUrl: String? = null
-
-                            if (assetsArray != null) {
-                                for (assetElem in assetsArray) {
-                                    val assetObj = assetElem.asJsonObject
-                                    val name = assetObj.get("name")?.asString ?: ""
-                                    val downloadUrl = assetObj.get("browser_download_url")?.asString ?: ""
-
-                                    if (name.contains("arm64-v8a", ignoreCase = true)) {
-                                        arm64Url = downloadUrl
-                                    } else if (name.contains("armeabi-v7a", ignoreCase = true)) {
-                                        armV7Url = downloadUrl
-                                    } else if (name.contains("universal", ignoreCase = true)) {
-                                        universalUrl = downloadUrl
-                                    } else if (name.endsWith(".apk", ignoreCase = true) && defaultApkUrl == null) {
-                                        defaultApkUrl = downloadUrl
-                                    }
-                                }
-                            }
-
-                            val resolvedApkUrl = arm64Url ?: armV7Url ?: universalUrl ?: defaultApkUrl
-                                ?: "https://github.com/ReduanNurLabid/PotFlix/releases/latest"
-
-                            val update = AppUpdate(
-                                versionCode = parseVersionCode(tagName),
-                                versionName = tagName.replace(Regex("[^0-9.]"), "").ifEmpty { releaseName },
-                                apkUrl = resolvedApkUrl,
-                                apkUrlArm64 = arm64Url,
-                                apkUrlArmV7 = armV7Url,
-                                apkUrlUniversal = universalUrl,
-                                releaseNotes = releaseBody
-                            )
-
-                            withContext(Dispatchers.Main) {
-                                _updateAvailable.value = update
-                            }
-                            return@launch
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("SettingsViewModel", "GitHub Releases check failed, trying update.json fallback: ${e.message}")
-            }
-
-            // 2. Fallback to update.json (checking android branch then main)
-            val updateUrls = listOf(
-                "https://raw.githubusercontent.com/ReduanNurLabid/PotFlix/android/update.json",
-                "https://raw.githubusercontent.com/ReduanNurLabid/PotFlix/main/update.json"
-            )
-
-            for (updateUrl in updateUrls) {
-                try {
-                    val request = okhttp3.Request.Builder().url(updateUrl).build()
-                    val response = client.newCall(request).execute()
-                    if (response.isSuccessful) {
-                        val body = response.body?.string()
-                        if (!body.isNullOrBlank()) {
-                            val update = com.google.gson.Gson().fromJson(body, AppUpdate::class.java)
-                            val isNewer = update.versionCode > com.potflix.BuildConfig.VERSION_CODE ||
-                                    isNewerVersion(update.versionName, com.potflix.BuildConfig.VERSION_NAME)
-                            if (isNewer) {
-                                withContext(Dispatchers.Main) {
-                                    _updateAvailable.value = update
-                                }
-                                return@launch
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.w("SettingsViewModel", "Failed to check update from $updateUrl: ${e.message}")
-                }
-            }
-
-            withContext(Dispatchers.Main) {
+        viewModelScope.launch {
+            val update = com.potflix.util.UpdateChecker.check()
+            if (update != null) {
+                _updateAvailable.value = update
+            } else {
                 _toastMessage.value = "You are on the latest version! (v${com.potflix.BuildConfig.VERSION_NAME})"
             }
         }
     }
 
-    private fun isNewerVersion(remoteStr: String, currentStr: String): Boolean {
-        val cleanRemote = remoteStr.replace(Regex("[^0-9.]"), "").split(".").mapNotNull { it.toIntOrNull() }
-        val cleanCurrent = currentStr.replace(Regex("[^0-9.]"), "").split(".").mapNotNull { it.toIntOrNull() }
-        val maxLen = maxOf(cleanRemote.size, cleanCurrent.size)
-        for (i in 0 until maxLen) {
-            val r = cleanRemote.getOrElse(i) { 0 }
-            val c = cleanCurrent.getOrElse(i) { 0 }
-            if (r > c) return true
-            if (r < c) return false
-        }
-        return false
-    }
-
-    private fun parseVersionCode(versionStr: String): Int {
-        val parts = versionStr.replace(Regex("[^0-9.]"), "").split(".").mapNotNull { it.toIntOrNull() }
-        return when (parts.size) {
-            3 -> parts[0] * 100 + parts[1] * 10 + parts[2]
-            2 -> parts[0] * 100 + parts[1] * 10
-            1 -> parts[0]
-            else -> com.potflix.BuildConfig.VERSION_CODE + 1
-        }
-    }
-    
     fun dismissUpdateDialog() {
         _updateAvailable.value = null
     }

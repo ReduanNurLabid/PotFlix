@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,6 +59,65 @@ fun HomeScreen(
     val isHeroInWatchlist by viewModel.isHeroInWatchlist.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val watchHistory by viewModel.watchHistory.collectAsState(initial = emptyList())
+
+    // Automatic daily update prompt (so users don't have to look for "Check for updates").
+    val updateAvailable by viewModel.updateAvailable.collectAsState()
+    val updateContext = androidx.compose.ui.platform.LocalContext.current
+    updateAvailable?.let { update ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.dismissUpdate() },
+            title = { Text("Update available: v${update.versionName}") },
+            text = {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.heightIn(max = 360.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                ) {
+                    Text(update.releaseNotes)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = {
+                    try {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(update.getDownloadUrlForDevice())
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        updateContext.startActivity(intent)
+                    } catch (e: Exception) { /* no browser */ }
+                    viewModel.dismissUpdate()
+                }) { Text("Download") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.dismissUpdate() }) { Text("Later") }
+            }
+        )
+    }
+
+    // Email/password sign-in is retired: ask existing users to move to Google (keeps their data).
+    val needsGoogleMigration by viewModel.needsGoogleMigration.collectAsState()
+    val migrationContext = androidx.compose.ui.platform.LocalContext.current
+    if (needsGoogleMigration) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.dismissGoogleMigration() },
+            title = { Text("Switch to Google sign-in") },
+            text = {
+                Text(
+                    "PotFlix now uses Google sign-in instead of email and password. " +
+                        "Connect your Google account once and your watchlist and history stay with you."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = { viewModel.migrateToGoogle(migrationContext) }) {
+                    Text("Continue with Google")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { viewModel.dismissGoogleMigration() }) {
+                    Text("Later")
+                }
+            }
+        )
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     var movieToDeleteFromHistory by remember { mutableStateOf<Movie?>(null) }
 

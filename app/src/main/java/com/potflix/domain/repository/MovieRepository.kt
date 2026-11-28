@@ -22,6 +22,12 @@ interface MovieRepository {
     suspend fun addToWatchHistory(movie: Movie)
     suspend fun updateWatchProgress(movieUrl: String, streamUrl: String, position: Long, duration: Long)
     suspend fun removeFromWatchHistory(movieUrl: String)
+
+    /** Fixes history entries saved without a real title/poster and merges their duplicates. */
+    suspend fun repairWatchHistory() {}
+
+    /** Adds cloud history entries missing on this device; returns how many were added. */
+    suspend fun mergeCloudHistory(cloud: List<com.potflix.domain.model.Movie>): Int = 0
     fun getWatchHistoryFlow(): Flow<List<Movie>>
 
     // TMDB metadata editing & corrections
@@ -37,4 +43,14 @@ interface MovieRepository {
         newBackdrop: String?,
         newRating: Double?
     ): Result<Movie>
+
+    // TheIntroDB integration for Skip Intro / Outro
+    suspend fun getIntroTimestamps(
+        tmdbId: Long?,
+        imdbId: String? = null,
+        tvdbId: Long? = null,
+        season: Int? = null,
+        episode: Int? = null,
+        durationMs: Long? = null
+    ): Result<com.potflix.data.remote.dto.TheIntroDbResponse>
 }

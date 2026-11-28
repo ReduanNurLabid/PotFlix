@@ -200,6 +200,84 @@ fun VlcVideoPlayer(
         }
     }
 
+    var isPlaying by remember { mutableStateOf(true) }
+    var isBuffering by remember { mutableStateOf(true) }
+    var currentTime by remember { mutableStateOf(0L) }
+    var totalDuration by remember { mutableStateOf(0L) }
+    var isControlsVisible by remember { mutableStateOf(true) }
+    
+    val activity = context as? ComponentActivity
+    var isRotationLocked by remember { mutableStateOf(false) }
+    var isScreenLocked by remember { mutableStateOf(false) }
+    var isUnlockPromptVisible by remember { mutableStateOf(false) }
+
+    var isDraggingTimeline by remember { mutableStateOf(false) }
+    var dragPositionMs by remember { mutableStateOf(0L) }
+    var dragFraction by remember { mutableStateOf(0f) }
+    
+    var resizeMode by remember { mutableStateOf("FIT") }
+
+    var introDbResponse by remember { mutableStateOf<com.potflix.data.remote.dto.TheIntroDbResponse?>(null) }
+    var resolvedTmdbId by remember { mutableStateOf<Long?>(null) }
+
+    // Fetch TheIntroDB timestamps for Skip Intro / Outro
+    LaunchedEffect(currentStreamUrl, movieUrl, seasons, totalDuration) {
+        withContext(Dispatchers.IO) {
+            try {
+                val isTv = seasons.isNotEmpty() || movieUrl.contains("tv", ignoreCase = true) || currentStreamUrl.contains("tv", ignoreCase = true)
+                var tmdbId = resolvedTmdbId
+                if (tmdbId == null && movieRepository != null) {
+                    val cleanQuery = currentTitle
+                        .substringBefore(" • ")
+                        .substringBefore(" - S")
+                        .replace(Regex("(?i)S\\d+E\\d+.*"), "")
+                        .trim()
+                    val searchRes = movieRepository.searchTmdb(cleanQuery, if (isTv) "tv" else "movie")
+                    val found = searchRes.getOrNull()?.firstOrNull()
+                    if (found != null) {
+                        tmdbId = found.id.toLong()
+                        resolvedTmdbId = tmdbId
+                    }
+                }
+
+                var sNum: Int? = null
+                var eNum: Int? = null
+                if (seasons.isNotEmpty()) {
+                    for ((sIdx, s) in seasons.withIndex()) {
+                        val epIdx = s.episodes.indexOfFirst { it.url == currentStreamUrl }
+                        if (epIdx >= 0) {
+                            sNum = if (s.number > 0) s.number else (sIdx + 1)
+                            val ep = s.episodes[epIdx]
+                            eNum = (ep.number ?: 0).takeIf { it > 0 } ?: (epIdx + 1)
+                            break
+                        }
+                    }
+                }
+                if (sNum == null || eNum == null) {
+                    val match = Regex("(?i)S(\\d{1,2})[._ -]?E(\\d{1,3})").find(currentStreamUrl)
+                        ?: Regex("(?i)S(\\d{1,2})[._ -]?E(\\d{1,3})").find(currentTitle)
+                    if (match != null) {
+                        sNum = match.groupValues[1].toIntOrNull()
+                        eNum = match.groupValues[2].toIntOrNull()
+                    }
+                }
+
+                if (tmdbId != null && movieRepository != null) {
+                    val res = movieRepository.getIntroTimestamps(
+                        tmdbId = tmdbId,
+                        season = sNum,
+                        episode = eNum,
+                        durationMs = if (totalDuration > 0) totalDuration else null
+                    )
+                    introDbResponse = res.getOrNull()
+                    android.util.Log.d("PlayerActivity", "Loaded IntroDB timestamps for TMDB $tmdbId (S:$sNum E:$eNum): ${introDbResponse != null}")
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("PlayerActivity", "IntroDB error: ${e.message}")
+            }
+        }
+    }
+
     val subtitleLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri ->
@@ -287,23 +365,6 @@ fun VlcVideoPlayer(
         media.release()
         mediaPlayer.play()
     }
-
-    var isPlaying by remember { mutableStateOf(true) }
-    var isBuffering by remember { mutableStateOf(true) }
-    var currentTime by remember { mutableStateOf(0L) }
-    var totalDuration by remember { mutableStateOf(0L) }
-    var isControlsVisible by remember { mutableStateOf(true) }
-    
-    val activity = context as? ComponentActivity
-    var isRotationLocked by remember { mutableStateOf(false) }
-    var isScreenLocked by remember { mutableStateOf(false) }
-    var isUnlockPromptVisible by remember { mutableStateOf(false) }
-
-    var isDraggingTimeline by remember { mutableStateOf(false) }
-    var dragPositionMs by remember { mutableStateOf(0L) }
-    var dragFraction by remember { mutableStateOf(0f) }
-    
-    var resizeMode by remember { mutableStateOf("FIT") }
 
     DisposableEffect(mediaPlayer) {
         val listener = MediaPlayer.EventListener { event ->
@@ -1386,9 +1447,112 @@ fun VlcVideoPlayer(
             }
         }
 
-        // Next Episode Button overlay
-        val isNextEpisodeVisible = remember(totalDuration, currentTime, seasons) {
-            seasons.isNotEmpty() && totalDuration > 0 && (totalDuration - currentTime <= 120_000L)
+        // TheIntroDB Active Segment to Skip
+        val activeSegment = remember(currentTime, introDbResponse, seasons, currentStreamUrl, totalDuration) {
+            val data = introDbResponse ?: return@remember null
+            val cTime = currentTime
+
+            // 1. Intro
+            data.intro?.forEach { seg ->
+                val start = seg.startMs ?: 0L
+                val end = seg.endMs
+                if (end != null && cTime in start until end) {
+                    return@remember Pair("Skip Intro", end)
+                }
+            }
+
+            // 2. Recap
+            data.recap?.forEach { seg ->
+                val start = seg.startMs ?: 0L
+                val end = seg.endMs
+                if (end != null && cTime in start until end) {
+                    return@remember Pair("Skip Recap", end)
+                }
+            }
+
+            // 3. Credits / Outro
+            data.credits?.forEach { seg ->
+                val start = seg.startMs
+                val end = seg.endMs
+                if (start != null && cTime >= start && (end == null || cTime < end)) {
+                    val allEps = seasons.flatMap { it.episodes }
+                    val index = allEps.indexOfFirst { it.url == currentStreamUrl }
+                    if (index != -1 && index + 1 < allEps.size) {
+                        return@remember Pair("Next Episode", -1L)
+                    } else {
+                        return@remember Pair("Skip Credits", end ?: totalDuration)
+                    }
+                }
+            }
+
+            // 4. Preview
+            data.preview?.forEach { seg ->
+                val start = seg.startMs
+                val end = seg.endMs
+                if (start != null && cTime >= start && (end == null || cTime < end)) {
+                    return@remember Pair("Skip Preview", end ?: totalDuration)
+                }
+            }
+
+            null
+        }
+
+        // Skip Intro / Outro / Recap / Credits Button overlay (TheIntroDB integration)
+        AnimatedVisibility(
+            visible = activeSegment != null && !isPipMode && !isScreenLocked,
+            enter = fadeIn() + androidx.compose.animation.slideInVertically(initialOffsetY = { 40 }),
+            exit = fadeOut() + androidx.compose.animation.slideOutVertically(targetOffsetY = { 40 }),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = if (isControlsVisible) 100.dp else 40.dp, end = 32.dp)
+        ) {
+            activeSegment?.let { (label, targetTimeMs) ->
+                Button(
+                    onClick = {
+                        if (targetTimeMs == -1L) {
+                            val allEps = seasons.flatMap { it.episodes }
+                            val index = allEps.indexOfFirst { it.url == currentStreamUrl }
+                            if (index != -1 && index + 1 < allEps.size) {
+                                val nextEp = allEps[index + 1]
+                                playEpisode(nextEp.url, nextEp.title)
+                            }
+                        } else {
+                            mediaPlayer.time = targetTimeMs.coerceAtMost(mediaPlayer.length)
+                            currentTime = mediaPlayer.time
+                            android.widget.Toast.makeText(context, "$label skipped", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black.copy(alpha = 0.8f)
+                    ),
+                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FastForward,
+                            contentDescription = label,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Next Episode Button overlay (Fallback when no IntroDB credits timestamp is available)
+        val isNextEpisodeVisible = remember(totalDuration, currentTime, seasons, activeSegment) {
+            activeSegment == null && seasons.isNotEmpty() && totalDuration > 0 && (totalDuration - currentTime <= 120_000L)
         }
         AnimatedVisibility(
             visible = isNextEpisodeVisible && !isPipMode,

@@ -415,18 +415,6 @@ fun SettingsScreen(
                         showDivider = true
                     )
 
-                    // Developer Info
-                    ModernSettingsItem(
-                        icon = Icons.Default.Code,
-                        iconTint = Color(0xFF8B5CF6), // Violet
-                        title = "Developer Portfolio",
-                        subtitle = "reduan.vercel.app ↗",
-                        onClick = {
-                            uriHandler.openUri("https://reduan.vercel.app")
-                        },
-                        showDivider = true
-                    )
-
                     // Check for Updates
                     ModernSettingsItem(
                         icon = Icons.Default.SystemUpdate,

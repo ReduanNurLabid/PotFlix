@@ -1,24 +1,25 @@
 package com.potflix.presentation.login
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.potflix.data.remote.FirebaseSyncManager
+import com.potflix.util.GoogleSignInHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Google sign-in only. Email/password was retired (throwaway temp-mail sign-ups); existing
+ * email users are linked to Google, keeping their account and synced data.
+ */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    private val firebaseSyncManager: FirebaseSyncManager
+    private val firebaseSyncManager: FirebaseSyncManager,
+    private val cloudRestore: com.potflix.data.repository.CloudRestore
 ) : ViewModel() {
-
-    private val _email = MutableStateFlow("")
-    val email: StateFlow<String> = _email
-
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -29,63 +30,25 @@ class LoginViewModel @Inject constructor(
     private val _isLoginSuccess = MutableStateFlow(false)
     val isLoginSuccess: StateFlow<Boolean> = _isLoginSuccess
 
-    fun onEmailChanged(email: String) {
-        _email.value = email
-    }
-
-    fun onPasswordChanged(password: String) {
-        _password.value = password
-    }
-
-    fun login() {
-        if (_email.value.isBlank() || _password.value.isBlank()) {
-            _errorMessage.value = "Email and password cannot be empty."
-            return
-        }
+    /** [activityContext] must be an Activity: the Google account sheet is shown over it. */
+    fun signInWithGoogle(activityContext: Context) {
         viewModelScope.launch {
             _isLoading.value = true
             _errorMessage.value = null
-            val result = firebaseSyncManager.login(_email.value.trim(), _password.value)
+            val token = GoogleSignInHelper.getIdToken(activityContext)
+            token.onSuccess { idToken ->
+                firebaseSyncManager.signInWithGoogle(idToken)
+                    .onSuccess {
+                        try { cloudRestore.restore() } catch (e: Exception) { /* not fatal */ }
+                        _isLoginSuccess.value = true
+                    }
+                    .onFailure { _errorMessage.value = it.localizedMessage ?: "Google sign-in failed." }
+            }.onFailure {
+                if (it !is GoogleSignInHelper.CancelledException) {
+                    _errorMessage.value = it.localizedMessage ?: "Google sign-in failed."
+                }
+            }
             _isLoading.value = false
-            if (result.isSuccess) {
-                _isLoginSuccess.value = true
-            } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Login failed."
-            }
-        }
-    }
-
-    fun signUp() {
-        if (_email.value.isBlank() || _password.value.isBlank()) {
-            _errorMessage.value = "Email and password cannot be empty."
-            return
-        }
-        viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
-            val result = firebaseSyncManager.signUp(_email.value.trim(), _password.value)
-            _isLoading.value = false
-            if (result.isSuccess) {
-                _isLoginSuccess.value = true
-            } else {
-                _errorMessage.value = result.exceptionOrNull()?.message ?: "Signup failed."
-            }
-        }
-    }
-
-    fun sendPasswordReset(emailToReset: String, onResult: (Boolean, String?) -> Unit) {
-        val targetEmail = emailToReset.trim().ifEmpty { _email.value.trim() }
-        if (targetEmail.isBlank()) {
-            onResult(false, "Please enter your email address.")
-            return
-        }
-        viewModelScope.launch {
-            val result = firebaseSyncManager.sendPasswordResetEmail(targetEmail)
-            if (result.isSuccess) {
-                onResult(true, "Password reset email sent to $targetEmail. Please check your inbox.")
-            } else {
-                onResult(false, result.exceptionOrNull()?.localizedMessage ?: "Failed to send reset email.")
-            }
         }
     }
 

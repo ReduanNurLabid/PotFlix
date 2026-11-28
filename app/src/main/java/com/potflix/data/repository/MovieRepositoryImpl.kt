@@ -27,6 +27,7 @@ class MovieRepositoryImpl @Inject constructor(
     private val movieDao: MovieDao,
     private val api: PotFlixApi,
     private val tmdbApi: TmdbApi,
+    private val theIntroDbApi: com.potflix.data.remote.TheIntroDbApi,
     private val serverPreferences: com.potflix.data.local.preferences.ServerPreferences,
     private val aListScraper: com.potflix.data.remote.AListScraper,
     private val firebaseSyncManager: com.potflix.data.remote.FirebaseSyncManager,
@@ -68,16 +69,22 @@ class MovieRepositoryImpl @Inject constructor(
                     else -> "🎬"
                 }
 
+                val isTv = rawName.contains("tv", ignoreCase = true) || rawName.contains("series", ignoreCase = true)
                 Category(
                     id = rawName,
                     name = formattedTitle,
-                    type = "movies", // Default, not heavily used for filtering right now
+                    type = if (isTv) "tv" else "movies",
                     url = "", 
                     icon = emoji
                 )
             }
             
-            Result.success(dynamicCategories)
+            // IMDb Top 250 is a flag, not a category, so it never shows up in the distinct list.
+            val imdbRow = if (movieDao.getImdbTop250Count() > 0) {
+                listOf(Category(id = "IMDB Top 250", name = "IMDb Top 250", type = "movies", url = "", icon = "🏆"))
+            } else emptyList()
+
+            Result.success(imdbRow + dynamicCategories)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -270,7 +277,10 @@ class MovieRepositoryImpl @Inject constructor(
                 com.potflix.util.ServerUrlMapper.mapUrl(url, activeServer)
             } else url
 
-            val entries = scraper.scrapeDirectory(mappedUrl)
+            var entries = scraper.scrapeDirectory(mappedUrl)
+            if (entries.isEmpty() && isDhakaFlixUrl(mappedUrl)) {
+                healDeadDhakaFlixFolder(mappedUrl)?.let { entries = scraper.scrapeDirectory(it) }
+            }
             val seasonFolderRegex = Regex("""(?:season|s)[.\s_-]*(\d{1,2})""", RegexOption.IGNORE_CASE)
             val seasonFolders = entries.filter { it.isDirectory && seasonFolderRegex.containsMatchIn(it.name) }
                 .sortedBy { seasonFolderRegex.find(it.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
@@ -419,6 +429,75 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
 
+    // ---- DhakaFlix dead-link healing -------------------------------------------------------
+
+    private fun isDhakaFlixUrl(url: String) = url.contains("172.16.50.") && url.contains("/DHAKA-FLIX-")
+
+    /** True only for a definite "gone" answer; network trouble is not treated as dead. */
+    private suspend fun isDeadLink(url: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "HEAD"
+            conn.connectTimeout = 3000
+            conn.readTimeout = 3000
+            val code = conn.responseCode
+            conn.disconnect()
+            code == 404 || code == 410
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun normalizeTitle(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+    private fun qualityScore(q: String?) = when (q?.lowercase()) {
+        "4k", "2160p" -> 4
+        "1080p" -> 3
+        "720p" -> 2
+        "480p" -> 1
+        else -> 0
+    }
+
+    /** Finds the folder that replaced [deadFolderUrl] in the same parent folder (same title/year). */
+    private suspend fun findReplacementFolder(deadFolderUrl: String): com.potflix.data.remote.ScrapedEntry? {
+        val trimmed = deadFolderUrl.trimEnd('/')
+        val parentUrl = trimmed.substringBeforeLast('/') + "/"
+        val oldName = try {
+            java.net.URLDecoder.decode(trimmed.substringAfterLast('/').replace("+", "%2B"), "UTF-8")
+        } catch (e: Exception) { return null }
+        val old = PotFlixScraper.parseMovieName(oldName, deadFolderUrl, true)
+        val key = normalizeTitle(old.title ?: oldName)
+        if (key.isEmpty()) return null
+
+        val candidates = PotFlixScraper.scrapeDirectory(parentUrl).filter {
+            it.isDirectory && it.url.trimEnd('/') != trimmed &&
+                normalizeTitle(it.title ?: it.name) == key &&
+                (old.year == null || it.year == null || it.year == old.year)
+        }
+        return candidates.firstOrNull { it.quality == old.quality } ?: candidates.firstOrNull()
+    }
+
+    private suspend fun healDeadDhakaFlixFolder(deadFolderUrl: String): String? {
+        val replacement = findReplacementFolder(deadFolderUrl) ?: return null
+        android.util.Log.i("MovieRepositoryImpl", "Healed dead folder: $deadFolderUrl -> ${replacement.url}")
+        try { movieDao.replaceVideoUrl(deadFolderUrl, replacement.url, replacement.name) } catch (e: Exception) {}
+        return replacement.url
+    }
+
+    private suspend fun healDeadDhakaFlixFile(deadFileUrl: String): String? {
+        val deadFolderUrl = deadFileUrl.substringBeforeLast('/') + "/"
+        val replacement = findReplacementFolder(deadFolderUrl) ?: return null
+        val videos = PotFlixScraper.scrapeDirectory(replacement.url).filter { it.isVideo }
+        if (videos.isEmpty()) return null
+        val oldQuality = PotFlixScraper.parseMovieName(
+            java.net.URLDecoder.decode(deadFileUrl.substringAfterLast('/').replace("+", "%2B"), "UTF-8"), deadFileUrl, false
+        ).quality
+        val best = videos.firstOrNull { it.quality == oldQuality } ?: videos.maxByOrNull { qualityScore(it.quality) }!!
+        android.util.Log.i("MovieRepositoryImpl", "Healed dead link: $deadFileUrl -> ${best.url}")
+        try { movieDao.replaceVideoUrl(deadFileUrl, best.url, best.name) } catch (e: Exception) {}
+        return best.url
+    }
+
     override suspend fun getMovieStreamUrl(folderUrl: String): Result<String> {
         val isDirectVideo = folderUrl.endsWith(".mkv", true) || 
                             folderUrl.endsWith(".mp4", true) || 
@@ -426,6 +505,11 @@ class MovieRepositoryImpl @Inject constructor(
                             folderUrl.endsWith(".webm", true) ||
                             folderUrl.endsWith(".ts", true)
         if (isDirectVideo) {
+            // DhakaFlix replaces releases (e.g. an HDTC copy with a proper rip), which renames the
+            // folder and kills the bundled link. Find the new one on the server when that happens.
+            if (isDhakaFlixUrl(folderUrl) && isDeadLink(folderUrl)) {
+                healDeadDhakaFlixFile(folderUrl)?.let { return Result.success(it) }
+            }
             return Result.success(folderUrl)
         }
 
@@ -436,7 +520,10 @@ class MovieRepositoryImpl @Inject constructor(
                 com.potflix.util.ServerUrlMapper.mapUrl(folderUrl, activeServer)
             } else folderUrl
 
-            val entries = scraper.scrapeDirectory(mappedUrl)
+            var entries = scraper.scrapeDirectory(mappedUrl)
+            if (entries.isEmpty() && isDhakaFlixUrl(mappedUrl)) {
+                healDeadDhakaFlixFolder(mappedUrl)?.let { entries = scraper.scrapeDirectory(it) }
+            }
             val videos = entries.filter { it.isVideo }
             val getQualityScore: (com.potflix.data.remote.ScrapedEntry) -> Int = { entry ->
                 when (entry.quality?.lowercase()) {
@@ -558,12 +645,16 @@ class MovieRepositoryImpl @Inject constructor(
                 isWatched = isWatched
             )
         } else {
-            // Movie not in history yet — add it
-            val title = movieUrl.substringAfterLast("/").substringBeforeLast(".")
-            currentHistory.add(0, Movie(
-                title = title,
+            // Movie not in history yet: take its real title/poster from the library,
+            // and only fall back to a cleaned-up file name if it isn't there.
+            val known = findLibraryMovie(movieUrl, streamUrl)
+            val base = known ?: Movie(
+                title = cleanTitleFromUrl(movieUrl),
                 url = movieUrl,
-                type = "movie",
+                type = "movie"
+            )
+            currentHistory.add(0, base.copy(
+                url = movieUrl,
                 playbackPosition = if (isWatched) 0L else position,
                 duration = duration,
                 lastPlayedStreamUrl = streamUrl,
@@ -583,6 +674,91 @@ class MovieRepositoryImpl @Inject constructor(
             val watchedSet = prefs.getStringSet("watched_streams", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
             watchedSet.add(streamUrl)
             prefs.edit().putStringSet("watched_streams", watchedSet).apply()
+        }
+    }
+
+    /** Library movie owning any of [urls] (as a stored video link), mapped for the active server. */
+    private suspend fun findLibraryMovie(vararg urls: String?): Movie? {
+        val activeServer = serverPreferences.activeServer.value
+        for (u in urls) {
+            if (u.isNullOrBlank()) continue
+            // Nagordola playback links carry a "/d/" prefix the stored links don't have.
+            val variants = listOf(u, u.replace("nagordola.com.bd/d/", "nagordola.com.bd/")).distinct()
+            for (v in variants) {
+                val hit = try { movieDao.getMovieByVideoUrl(v) } catch (e: Exception) { null }
+                if (hit != null) return hit.toDomainModel(activeServer)
+            }
+        }
+        return null
+    }
+
+    private fun cleanTitleFromUrl(url: String): String {
+        val raw = url.trimEnd('/').substringAfterLast('/')
+        val decoded = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { raw }
+        val parsed = PotFlixScraper.parseMovieName(decoded, url, false)
+        return parsed.title?.takeIf { it.isNotBlank() } ?: decoded
+    }
+
+    private fun looksBroken(m: Movie) = m.poster.isNullOrBlank() || m.title.contains('%') ||
+        Regex("\\.(mkv|mp4|avi|webm|ts)$", RegexOption.IGNORE_CASE).containsMatchIn(m.title)
+
+    override suspend fun mergeCloudHistory(cloud: List<Movie>): Int {
+        val current = _watchHistory.value
+        val known = current.map { it.url }.toSet()
+        val missing = cloud.filter { it.url !in known }
+        if (missing.isEmpty()) return 0
+        val merged = (current + missing).take(15)
+        _watchHistory.value = merged
+        prefs.edit().putString("history", gson.toJson(merged)).apply()
+        repairWatchHistory() // fill titles/posters from the library where possible
+        return missing.size
+    }
+
+    override suspend fun repairWatchHistory() {
+        val original = _watchHistory.value
+        if (original.none(::looksBroken)) return
+
+        val repaired = original.map { entry ->
+            if (!looksBroken(entry)) return@map entry
+            val known = findLibraryMovie(entry.url, entry.lastPlayedStreamUrl)
+            if (known != null) {
+                // Re-key to the library URL so the Detail screen and the player agree on it.
+                known.copy(
+                    playbackPosition = entry.playbackPosition,
+                    duration = entry.duration,
+                    lastPlayedStreamUrl = entry.lastPlayedStreamUrl,
+                    isWatched = entry.isWatched
+                )
+            } else if (entry.title.contains('%') || entry.title.contains('.')) {
+                entry.copy(title = cleanTitleFromUrl(entry.url))
+            } else entry
+        }
+
+        // Merge duplicates (same movie saved under two URLs): keep the most recent position,
+        // place it where the newest of the two was.
+        val merged = mutableListOf<Movie>()
+        for (m in repaired) {
+            val key = m.tmdbId?.let { "tmdb:$it" } ?: m.url
+            val i = merged.indexOfFirst { (it.tmdbId?.let { id -> "tmdb:$id" } ?: it.url) == key }
+            if (i == -1) {
+                merged.add(m)
+            } else {
+                val kept = merged[i]
+                if ((kept.playbackPosition ?: 0L) == 0L && (m.playbackPosition ?: 0L) > 0L) {
+                    merged[i] = kept.copy(
+                        playbackPosition = m.playbackPosition,
+                        duration = m.duration,
+                        lastPlayedStreamUrl = m.lastPlayedStreamUrl,
+                        isWatched = m.isWatched
+                    )
+                }
+            }
+        }
+
+        if (merged != original) {
+            _watchHistory.value = merged
+            prefs.edit().putString("history", gson.toJson(merged)).apply()
+            firebaseSyncManager.syncWatchHistory(merged)
         }
     }
 
@@ -657,6 +833,34 @@ class MovieRepositoryImpl @Inject constructor(
             Result.success(updated)
         } catch (e: Exception) {
             android.util.Log.e("MovieRepositoryImpl", "Error updating movie TMDB match", e)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getIntroTimestamps(
+        tmdbId: Long?,
+        imdbId: String?,
+        tvdbId: Long?,
+        season: Int?,
+        episode: Int?,
+        durationMs: Long?
+    ): Result<com.potflix.data.remote.dto.TheIntroDbResponse> {
+        return try {
+            val response = theIntroDbApi.getMediaTimestamps(
+                tmdbId = tmdbId,
+                imdbId = imdbId,
+                tvdbId = tvdbId,
+                season = season,
+                episode = episode,
+                durationMs = durationMs
+            )
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception("IntroDB returned HTTP ${response.code()}: ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MovieRepositoryImpl", "Could not fetch IntroDB timestamps: ${e.message}")
             Result.failure(e)
         }
     }
