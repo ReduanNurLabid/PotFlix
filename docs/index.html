@@ -1,1437 +1,672 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="bn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PotFlix: Stream Movies & TV Shows (BDIX Only)</title>
-  <meta name="description"
-    content="Stream Movies & TV Shows. Any BDIX Network, Anytime. Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android for BDIX connected networks only." />
-  <link rel="icon" type="image/svg+xml" href="logo.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>PotFlix – BDIX-এ মুভি ও সিরিজ, একদম ফ্রি</title>
+  <meta name="description" content="PotFlix: DhakaFlix আর Nagordola BDIX server-এর হাজারো মুভি ও সিরিজ এক সুন্দর Android app-এ। বাফারিং ছাড়া, একদম ফ্রি।" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PotFlix – BDIX-এ মুভি ও সিরিজ, একদম ফ্রি" />
+  <meta property="og:description" content="DhakaFlix আর Nagordola-র হাজারো মুভি ও সিরিজ এক app-এ। নতুন v3.1.0 এসে গেছে!" />
+  <meta property="og:url" content="https://reduannurlabid.github.io/PotFlix/" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --primary: #E50914;
-      --primary-hover: #ff1a26;
-      --bg: #05050A;
-      --card-bg: #12121c;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #F0F0F0;
-      --text-muted: #9090A0;
+      --red: #e50914;
+      --red-dark: #b20710;
+      --red-soft: #fff1f2;
+      --ink: #141418;
+      --ink-2: #4a4a55;
+      --ink-3: #7b7b88;
+      --line: #ececf1;
+      --bg: #ffffff;
+      --bg-2: #f7f7fa;
+      --green: #12a150;
+      --green-soft: #eafaf1;
+      --amber: #b45309;
+      --amber-soft: #fff7e8;
+      --radius: 18px;
+      --shadow: 0 1px 2px rgba(20, 20, 24, .04), 0 8px 24px rgba(20, 20, 24, .06);
+      --shadow-lg: 0 2px 6px rgba(229, 9, 20, .12), 0 18px 40px rgba(229, 9, 20, .18);
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Outfit', sans-serif;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body {
-      background-color: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      overflow-x: hidden;
-      position: relative;
+      font-family: "Hind Siliguri", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink); background: var(--bg); line-height: 1.6; font-size: 16px;
+      -webkit-font-smoothing: antialiased;
     }
+    a { color: inherit; }
+    img { max-width: 100%; display: block; }
+    .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    .en { font-family: "Inter", "Hind Siliguri", system-ui, sans-serif; }
 
-    /* Ambient background glow */
-    .glow {
-      position: absolute;
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, rgba(229, 9, 20, 0.15) 0%, rgba(0, 0, 0, 0) 70%);
-      top: -100px;
-      z-index: 0;
-      pointer-events: none;
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.88);
+      backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
     }
-
-    .container {
-      max-width: 720px;
-      width: 90%;
-      margin: 40px auto;
-      text-align: center;
-      position: relative;
-      z-index: 1;
+    .topbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand img { width: 34px; height: 34px; }
+    .brand span { font-family: "Inter", sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
+    .brand span b { color: var(--red); }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .chip-link {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px;
+      font-size: 14px; font-weight: 600; text-decoration: none; color: var(--ink-2); background: var(--bg-2);
     }
+    .chip-link:hover { background: #eeeef3; }
+    .chip-link.dl { background: var(--red); color: #fff; }
+    .chip-link.dl:hover { background: var(--red-dark); }
+    @media (max-width: 420px) { .chip-link.tg span { display: none; } }
 
-    .logo-container {
-      margin-bottom: 24px;
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
+    /* ---------- Hero ---------- */
+    .hero { position: relative; overflow: hidden; padding: 36px 0 28px; text-align: center; }
+    .hero::before {
+      content: ""; position: absolute; inset: -40% -20% auto; height: 520px; z-index: -1;
+      background: radial-gradient(closest-side, rgba(229,9,20,.10), transparent 70%),
+                  radial-gradient(closest-side at 80% 40%, rgba(255,170,0,.10), transparent 70%);
     }
-
-    .logo-icon {
-      width: 64px;
-      height: 64px;
-      object-fit: contain;
-      filter: drop-shadow(0 0 16px rgba(229, 9, 20, 0.4));
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px;
+      background: var(--red-soft); color: var(--red-dark); font-weight: 600; font-size: 14px;
+      text-decoration: none; border: 1px solid #ffd9dc;
     }
-
-    .logo-text {
-      font-size: 38px;
-      font-weight: 900;
-      letter-spacing: 1px;
-    }
-
-    .logo-text span {
-      color: var(--primary);
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 6px 14px;
-      background: rgba(229, 9, 20, 0.15);
-      border: 1px solid rgba(229, 9, 20, 0.3);
-      color: #ff4d55;
-      font-size: 13px;
-      font-weight: 700;
-      border-radius: 99px;
-      margin-bottom: 20px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-
+    .pill .tag { background: var(--red); color: #fff; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-family: "Inter", sans-serif; font-weight: 700; }
     h1 {
-      font-size: 42px;
-      font-weight: 800;
-      line-height: 1.2;
-      margin-bottom: 16px;
+      font-size: clamp(30px, 8.4vw, 54px); line-height: 1.22; font-weight: 700; margin: 18px auto 12px;
+      letter-spacing: -.01em; max-width: 760px;
     }
+    h1 .hl { color: var(--red); }
+    .lead { color: var(--ink-2); font-size: clamp(16px, 4.2vw, 19px); max-width: 560px; margin: 0 auto 24px; }
 
-    p.subtitle {
-      font-size: 18px;
-      color: var(--text-muted);
-      line-height: 1.6;
-      margin-bottom: 36px;
-    }
-
-    /* Primary Download Button */
     .btn-main {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      background: var(--primary);
-      color: white;
-      text-decoration: none;
-      padding: 18px 32px;
-      font-size: 20px;
-      font-weight: 700;
-      border-radius: 14px;
-      transition: all 0.25s ease;
-      box-shadow: 0 10px 30px rgba(229, 9, 20, 0.4);
-      margin-bottom: 16px;
-    }
-
-    .btn-main:hover {
-      background: var(--primary-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 14px 40px rgba(229, 9, 20, 0.55);
-    }
-
-    .sub-note {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 24px;
-    }
-
-    /* Platform Switcher Tabs */
-    .platform-tabs {
-      display: inline-flex;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 5px;
-      gap: 6px;
-      margin-bottom: 24px;
-      max-width: 100%;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .platform-tab {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 700;
-      border-radius: 10px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .platform-tab:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.05);
-    }
-
-    .platform-tab.active {
-      background: var(--primary);
-      color: #fff;
-      box-shadow: 0 4px 16px rgba(229, 9, 20, 0.4);
-    }
-
-    .platform-panel {
-      display: none;
-      width: 100%;
-    }
-
-    .platform-panel.active {
-      display: block;
-      animation: fadeIn 0.25s ease-in-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Secondary Options Card */
-    .other-devices {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-      text-align: left;
-      margin-bottom: 40px;
-    }
-
-    .other-devices h3 {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 16px;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .device-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      gap: 16px;
-    }
-
-    .device-row:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .device-info h4 {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 2px;
-    }
-
-    .device-info p {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .btn-small {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 16px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 8px;
-      color: white;
-      text-decoration: none;
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      transition: background 0.2s;
-    }
-
-    .btn-small:hover {
-      background: rgba(255, 255, 255, 0.18);
-    }
-
-    /* Features Grid */
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px;
-      margin-bottom: 40px;
-      text-align: left;
-    }
-
-    .feature-card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      padding: 20px;
-      border-radius: 12px;
-    }
-
-    .feature-icon {
-      font-size: 24px;
-      margin-bottom: 8px;
-    }
-
-    .feature-card h4 {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .feature-card p {
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-
-    footer {
-      padding: 24px;
-      text-align: center;
-      font-size: 13px;
-      color: var(--text-muted);
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
-      width: 100%;
-    }
-
-    footer a {
-      color: var(--text);
-      text-decoration: none;
-    }
-
-    @media (max-width: 600px) {
-      h1 {
-        font-size: 32px;
-      }
-
-      p.subtitle {
-        font-size: 16px;
-      }
-
-      .btn-main {
-        font-size: 18px;
-        padding: 16px 24px;
-      }
-    }
-
-    /* Wi-Fi Tester Component */
-    .tester-card {
-      background: linear-gradient(135deg, rgba(30, 30, 48, 0.6) 0%, rgba(18, 18, 28, 0.9) 100%);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-      text-align: left;
-      margin-bottom: 40px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-    }
-
-    .tester-header {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-
-    .tester-icon-badge {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: rgba(229, 9, 20, 0.15);
-      border: 1px solid rgba(229, 9, 20, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      flex-shrink: 0;
-    }
-
-    .tester-header h3 {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .tester-header p {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .server-status-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-
-    .server-status-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 16px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 10px;
-      gap: 12px;
-    }
-
-    .server-name {
-      display: block;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .server-desc {
-      display: block;
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .status-badge {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 12px;
-      border-radius: 99px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      white-space: nowrap;
-    }
-
-    .status-pending {
-      background: rgba(255, 255, 255, 0.08);
-      color: #aaa;
-    }
-
-    .status-testing {
-      background: rgba(255, 193, 7, 0.15);
-      color: #ffc107;
-      border: 1px solid rgba(255, 193, 7, 0.3);
-    }
-
-    .status-online {
-      background: rgba(0, 230, 118, 0.15);
-      color: #00e676;
-      border: 1px solid rgba(0, 230, 118, 0.3);
-    }
-
-    .status-offline {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text-muted);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .test-result-banner {
-      padding: 14px 16px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      margin-bottom: 18px;
-      line-height: 1.5;
-    }
-
-    .banner-success {
-      background: rgba(0, 230, 118, 0.12);
-      border: 1px solid rgba(0, 230, 118, 0.3);
-      color: #00e676;
-    }
-
-    .banner-warning {
-      background: rgba(255, 193, 7, 0.12);
-      border: 1px solid rgba(255, 193, 7, 0.3);
-      color: #ffc107;
-    }
-
-    .btn-test {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 14px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 10px;
-      color: white;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .btn-test:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.35);
-    }
-
-    .btn-test:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    /* Releases Section Component */
-    .releases-card {
-      background: linear-gradient(135deg, rgba(30, 30, 48, 0.6) 0%, rgba(18, 18, 28, 0.9) 100%);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-      text-align: left;
-      margin-bottom: 40px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-    }
-
-    .releases-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .releases-header-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .releases-list {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .release-item {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 16px;
-      transition: all 0.2s ease;
-    }
-
-    .release-item:hover {
-      border-color: rgba(255, 255, 255, 0.2);
-      background: rgba(255, 255, 255, 0.045);
-    }
-
-    .release-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-
-    .release-tag-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .release-version {
-      font-size: 16px;
-      font-weight: 700;
-      color: #fff;
-    }
-
-    .badge-latest {
-      background: rgba(0, 230, 118, 0.15);
-      color: #00e676;
-      border: 1px solid rgba(0, 230, 118, 0.3);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 99px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .release-date {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .release-notes {
-      font-size: 13px;
-      color: #aaa;
-      line-height: 1.5;
-      margin-bottom: 12px;
-      word-break: break-word;
-      background: rgba(0, 0, 0, 0.2);
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.04);
-    }
-
-    .release-assets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .asset-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 8px 12px;
-      border-radius: 8px;
-      color: var(--text);
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 600;
-      transition: all 0.2s ease;
-    }
-
-    .asset-btn:hover {
-      background: rgba(229, 9, 20, 0.18);
-      border-color: rgba(229, 9, 20, 0.5);
-      color: #fff;
-      transform: translateY(-1px);
-    }
-
-    .asset-size {
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 400;
-      margin-left: 2px;
-    }
-
-    .btn-refresh-releases {
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-
-    .btn-refresh-releases:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border-color: rgba(255, 255, 255, 0.3);
+      display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 420px;
+      margin: 0 auto; padding: 17px 22px; border-radius: 16px; background: var(--red); color: #fff;
+      text-decoration: none; font-weight: 700; font-size: 18px; box-shadow: var(--shadow-lg);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .btn-main:hover { background: var(--red-dark); }
+    .btn-main:active { transform: scale(.98); }
+    .btn-main svg { flex: none; }
+    .btn-main small { display: block; font-weight: 500; font-size: 13px; opacity: .9; }
+    .btn-main .txt { text-align: left; line-height: 1.25; }
+    .meta-line { margin-top: 12px; color: var(--ink-3); font-size: 14px; }
+    .meta-line .dot { margin: 0 6px; }
+    .hero-links { margin-top: 14px; display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; font-size: 15px; }
+    .hero-links a { color: var(--ink-2); font-weight: 600; text-decoration: none; border-bottom: 1.5px dashed #c9c9d3; }
+    .hero-links a:hover { color: var(--red); border-color: var(--red); }
+    .device-note {
+      display: none; margin: 16px auto 0; max-width: 420px; padding: 10px 14px; border-radius: 12px;
+      background: var(--bg-2); color: var(--ink-2); font-size: 14px;
+    }
+
+    /* ---------- Notices ---------- */
+    .notices { display: grid; gap: 12px; margin: 26px auto 0; max-width: 720px; text-align: left; }
+    .notice { display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; font-size: 15px; }
+    .notice .ico { font-size: 22px; line-height: 1.2; flex: none; }
+    .notice b { display: block; font-size: 16px; margin-bottom: 2px; }
+    .notice.good { background: var(--green-soft); border: 1px solid #c6efd6; }
+    .notice.good b { color: #0b7a3b; }
+    .notice.warn { background: var(--amber-soft); border: 1px solid #fde3b4; }
+    .notice.warn b { color: var(--amber); }
+    .notice ol { margin: 6px 0 0 20px; }
+    .notice li { margin: 2px 0; }
+
+    /* ---------- Sections ---------- */
+    section { padding: 44px 0; }
+    section.alt { background: var(--bg-2); }
+    .sec-head { text-align: center; margin-bottom: 24px; }
+    .eyebrow { color: var(--red); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-family: "Inter", sans-serif; }
+    h2 { font-size: clamp(24px, 6.2vw, 34px); line-height: 1.3; margin-top: 4px; font-weight: 700; }
+    .sec-head p { color: var(--ink-2); margin-top: 6px; }
+
+    /* ---------- Screenshots ---------- */
+    .shots {
+      display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 20px 18px;
+      margin: 0 -20px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .shots::-webkit-scrollbar { display: none; }
+    .phone {
+      flex: none; width: 210px; scroll-snap-align: center; border-radius: 30px; padding: 8px;
+      background: #111; box-shadow: var(--shadow);
+    }
+    .phone img { border-radius: 23px; width: 100%; aspect-ratio: 9 / 19.5; object-fit: cover; background: #222; }
+    .phone figcaption { color: #ddd; text-align: center; font-size: 13px; padding: 8px 0 4px; }
+    @media (min-width: 760px) { .shots { justify-content: center; } }
+
+    /* ---------- Feature grid ---------- */
+    .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+    @media (min-width: 600px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 940px) { .grid.three { grid-template-columns: 1fr 1fr 1fr; } }
+    .card { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .feature { display: flex; gap: 14px; align-items: flex-start; }
+    .feature .ico {
+      flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+      font-size: 22px; background: var(--red-soft);
+    }
+    .feature h3 { font-size: 17px; line-height: 1.35; font-weight: 700; }
+    .feature p { color: var(--ink-2); font-size: 15px; margin-top: 2px; }
+
+    /* ---------- Steps ---------- */
+    .steps { display: grid; gap: 12px; counter-reset: s; max-width: 720px; margin: 0 auto; }
+    .step { display: flex; gap: 14px; align-items: flex-start; }
+    .step::before {
+      counter-increment: s; content: counter(s, bengali); flex: none; width: 36px; height: 36px; border-radius: 50%;
+      background: var(--red); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 18px;
+    }
+    .step h3 { font-size: 17px; font-weight: 700; }
+    .step p { color: var(--ink-2); font-size: 15px; }
+
+    /* ---------- Network check ---------- */
+    .net { max-width: 720px; margin: 0 auto; display: grid; gap: 12px; }
+    .server { display: flex; align-items: center; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
+    .server .name { font-weight: 700; font-size: 17px; }
+    .server .desc { color: var(--ink-3); font-size: 14px; }
+    .status { padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--bg-2); color: var(--ink-3); white-space: nowrap; }
+    .status.ok { background: var(--green-soft); color: #0b7a3b; }
+    .status.no { background: #fdeeee; color: #b42318; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 12px;
+      border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700;
+      font-size: 15px; text-decoration: none; cursor: pointer;
+    }
+    .btn:hover { border-color: #d6d6de; background: var(--bg-2); }
+    .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn.primary:hover { background: #2a2a31; }
+    .hint { color: var(--ink-3); font-size: 14px; margin-top: 4px; }
+
+    /* ---------- FAQ / details ---------- */
+    .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+    details { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+    summary {
+      list-style: none; cursor: pointer; padding: 16px 48px 16px 18px; font-weight: 700; font-size: 16px; position: relative;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+      font-size: 24px; font-weight: 500; color: var(--ink-3); transition: transform .2s;
+    }
+    details[open] summary::after { content: "−"; }
+    details .body { padding: 0 18px 16px; color: var(--ink-2); font-size: 15px; }
+    details .body p + p { margin-top: 8px; }
+    details .body a { color: var(--red); font-weight: 600; }
+
+    /* ---------- Downloads list ---------- */
+    .dl-list { display: grid; gap: 10px; }
+    .dl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .dl-row:first-child { border-top: 0; }
+    .dl-row .t { font-weight: 700; }
+    .dl-row .d { color: var(--ink-3); font-size: 14px; }
+    .older { margin-top: 10px; }
+    .older-item { padding: 10px 0; border-top: 1px dashed var(--line); font-size: 15px; }
+    .older-item a { color: var(--red); font-weight: 600; }
+
+    /* ---------- Love ---------- */
+    .love { text-align: center; max-width: 680px; margin: 0 auto; }
+    .love .heart { font-size: 42px; animation: beat 1.6s ease-in-out infinite; display: inline-block; }
+    @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+    @media (prefers-reduced-motion: reduce) { .love .heart { animation: none; } }
+    .love p { color: var(--ink-2); font-size: 17px; margin-top: 10px; }
+    .love .sign { margin-top: 14px; font-weight: 700; color: var(--ink); }
+    .connect { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+
+    /* ---------- Footer ---------- */
+    footer { border-top: 1px solid var(--line); padding: 26px 0 calc(26px + env(safe-area-inset-bottom)); color: var(--ink-3); font-size: 14px; text-align: center; }
+    footer a { color: var(--ink-2); font-weight: 600; text-decoration: none; }
+    footer .links { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+
+    /* Sticky mobile download bar (appears after scrolling past the hero) */
+    .sticky-dl {
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60;
+      display: none; transform: translateY(140%); transition: transform .25s ease;
+    }
+    .sticky-dl.show { transform: translateY(0); }
+    .sticky-dl a { box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 14px 18px; font-size: 16px; max-width: none; }
+    @media (max-width: 759px) {
+      .sticky-dl { display: block; }
+      footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); } /* room for the sticky bar */
     }
   </style>
 </head>
-
 <body>
 
-  <div class="glow"></div>
-
-  <div class="container">
-    <div class="logo-container">
-      <img src="logo.svg" alt="PotFlix Logo" class="logo-icon" />
-      <div class="logo-text">POT<span>FLIX</span></div>
-    </div>
-
-    <br />
-    <div class="badge" id="hero-badge">PotFlix v3.1.0 • BDIX Connected Networks Only</div>
-
-    <h1>Stream Movies & TV Shows.<br>Any BDIX Network, Anytime.</h1>
-    <p class="subtitle">
-      Blazing-fast streaming, seamless server switching, and built-in offline downloads on Android — for BDIX connected
-      networks only.
-    </p>
-
-    <!-- Platform Switcher Tabs -->
-    <div class="platform-tabs">
-      <button id="tab-android" class="platform-tab active" onclick="switchPlatform('android')">📱 Android (APK)</button>
-      <button id="tab-windows" class="platform-tab" onclick="switchPlatform('windows')">🪟 Windows (Desktop)</button>
-      <button id="tab-linux" class="platform-tab" onclick="switchPlatform('linux')">🐧 Linux (Desktop)</button>
-    </div>
-
-    <!-- PANEL: Android -->
-    <div id="panel-android" class="platform-panel active">
-      <!-- Dhakaflix Notice Banner -->
-      <div
-        style="background: rgba(255, 152, 0, 0.1); border: 1px solid rgba(255, 152, 0, 0.35); border-radius: 12px; padding: 14px 18px; text-align: left; margin-bottom: 28px;">
-        <div style="display: flex; align-items: flex-start; gap: 12px;">
-          <span style="font-size: 20px; line-height: 1;">⚠️</span>
-          <div style="font-size: 13.5px; line-height: 1.5; color: #e0e0e0;">
-            <strong style="color: #ffb74d;">Important Notice for Dhakaflix Users:</strong><br>
-            PotFlix features the high-speed <strong>Nagordola CDN</strong>. If your Wi-Fi network streams via
-            <strong>Dhakaflix</strong>, please continue using <a
-              href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.0.0/potflix.v2.1.1.apk"
-              style="color: #ffb74d; font-weight: 700; text-decoration: underline;">PotFlix v2.1.1</a>, as Dhakaflix
-              streaming is not yet tested on newer versions.
-          </div>
-        </div>
-      </div>
-
-      <!-- Main Direct Download Button -->
-      <a id="download-main"
-        href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk"
-        download="potflix-arm64-v8a-release.apk"
-        onclick="downloadDirect(event, this.href, 'potflix-arm64-v8a-release.apk')" class="btn-main">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span id="btn-main-label">Download for Android (APK)</span>
+  <!-- ===== Top bar ===== -->
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="PotFlix home">
+        <img src="logo.svg" alt="" width="34" height="34" />
+        <span>Pot<b>Flix</b></span>
       </a>
-      <div class="sub-note" id="hero-sub-note">v3.1.0 • ~54 MB • For Samsung, Xiaomi, Pixel, OnePlus & Modern Phones (ARM64)</div>
+      <nav class="top-actions">
+        <a class="chip-link tg" href="https://t.me/PotFlixx" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.04 15.6 8.9 19.4c.4 0 .58-.17.8-.38l1.92-1.84 3.98 2.92c.73.4 1.25.19 1.45-.67l2.62-12.3c.24-1.08-.39-1.5-1.1-1.24L3.6 10.3c-1.05.41-1.04 1-.18 1.27l3.93 1.22 9.13-5.76c.43-.28.82-.12.5.16"/></svg>
+          <span>Telegram</span>
+        </a>
+        <a class="chip-link dl" href="#download">Download</a>
+      </nav>
+    </div>
+  </header>
 
-      <!-- Android Other Versions Card -->
-      <div class="other-devices">
-        <h3>📺 Other Android Versions</h3>
+  <main id="top">
+    <!-- ===== Hero ===== -->
+    <div class="hero" id="download">
+      <div class="wrap">
+        <a class="pill" href="#whats-new"><span class="tag en" id="ver-tag">v3.1.0</span> নতুন update এসে গেছে 🎉</a>
 
-        <div class="device-row">
-          <div class="device-info">
-            <h4>TV Boxes & Amazon Firestick</h4>
-            <p>For Fire TV Stick, Mi Box, and 32-bit Smart TVs (ARMv7)</p>
-          </div>
-          <a id="btn-download-armv7"
-            href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk"
-            download="potflix-armeabi-v7a-release.apk"
-            onclick="downloadDirect(event, this.href, 'potflix-armeabi-v7a-release.apk')" class="btn-small">
-            Download (50 MB)
-          </a>
+        <h1>BDIX-এ মুভি আর সিরিজ দেখুন, <span class="hl">বাফারিং ছাড়া</span></h1>
+        <p class="lead">DhakaFlix আর Nagordola-র হাজারো মুভি ও সিরিজ, এক সুন্দর app-এ। Poster, গল্প, rating সব আছে। আর একদম ফ্রি।</p>
+
+        <a class="btn-main" id="btn-download"
+           href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="txt">Android-এর জন্য Download<small class="en" id="dl-sub">v3.1.0 · APK · ~60 MB</small></span>
+        </a>
+        <p class="meta-line">Android 7.0+ <span class="dot">•</span> একদম ফ্রি <span class="dot">•</span> কোনো বিজ্ঞাপন নেই</p>
+
+        <div class="hero-links">
+          <a href="#install">কীভাবে Install করবেন?</a>
+          <a href="#more-downloads">অন্য ফোন / কম্পিউটার</a>
         </div>
+        <p class="device-note" id="device-note"></p>
 
-        <div class="device-row">
-          <div class="device-info">
-            <h4>Universal & PC Emulators</h4>
-            <p>Works on all devices (x86_64 / Universal fallback)</p>
+        <div class="notices">
+          <div class="notice warn">
+            <span class="ico">🔁</span>
+            <div>
+              <b>আগে থেকে PotFlix আছে? একবার Uninstall করতে হবে</b>
+              নতুন version-এ app-এর একটা স্থায়ী signature দেওয়া হয়েছে, তাই পুরনোটার উপর install হবে না ("App not installed")।
+              <ol>
+                <li>পুরনো PotFlix <b style="display:inline">Uninstall</b> করুন</li>
+                <li>নতুনটা Install করুন</li>
+                <li>Google দিয়ে Sign in করলে Watchlist ফিরে আসবে</li>
+              </ol>
+              এটা শুধু এই একবার। এরপর থেকে নতুন update এলে app নিজেই জানাবে 🔔
+            </div>
           </div>
-          <a id="btn-download-universal"
-            href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk"
-            download="potflix-x86_64-release.apk" onclick="downloadDirect(event, this.href, 'potflix-x86_64-release.apk')"
-            class="btn-small">
-            Download (61 MB)
-          </a>
+          <div class="notice good">
+            <span class="ico">✅</span>
+            <div>
+              <b>DhakaFlix আবার চলছে!</b>
+              v3.1.0-তে DhakaFlix পুরোপুরি ঠিক করা হয়েছে। পুরনো v2.1.1 আর লাগবে না, সবাই নতুনটাই নিন।
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- PANEL: Windows -->
-    <div id="panel-windows" class="platform-panel">
-      <!-- Main Windows Download Button (Installer) -->
-      <a id="download-win-main"
-        href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.Setup.2.0.0.exe"
-        download="PotFlix.Setup.2.0.0.exe"
-        onclick="downloadDirect(event, this.href, 'PotFlix.Setup.2.0.0.exe')" class="btn-main">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span id="btn-win-label">Download for Windows (Installer)</span>
-      </a>
-      <div class="sub-note" id="hero-sub-note-windows">Desktop v2.0.0 • ~97 MB • For Windows 10 & 11 (64-bit) with Desktop & Start Menu Shortcuts</div>
+    <!-- ===== Screenshots (shown only when images exist in docs/screenshots/) ===== -->
+    <section class="alt" id="screens" hidden>
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow">Screenshots</div>
+          <h2>দেখতে কেমন?</h2>
+        </div>
+        <div class="shots" id="shots"></div>
+      </div>
+    </section>
 
-      <!-- Windows Options Card -->
-      <div class="other-devices">
-        <h3>🪟 Windows Setup Options</h3>
+    <!-- ===== What's new ===== -->
+    <section id="whats-new">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">What's new in v3.1.0</div>
+          <h2>এই update-এ কী কী নতুন</h2>
+          <p>আপনাদের feedback থেকেই এসব এসেছে। ধন্যবাদ সবাইকে! ❤️</p>
+        </div>
+        <div class="grid three">
+          <div class="card feature"><div class="ico">🎬</div><div><h3>DhakaFlix ঠিক হয়েছে</h3><p>Nagordola যোগ করার পর যে সমস্যা হচ্ছিল, সেটা পুরোপুরি ঠিক।</p></div></div>
+          <div class="card feature"><div class="ico">⚡</div><div><h3>প্রথমবারেই fast</h3><p>কয়েক সেকেন্ডে নতুন মুভিগুলো চলে আসে, বাকিটা background-এ load হয়।</p></div></div>
+          <div class="card feature"><div class="ico">🔄</div><div><h3>Smart Sync</h3><p>শুধু নতুন মুভি, নতুন release আর নতুন সিরিজ খোঁজে। ফোন আর গরম হয় না।</p></div></div>
+          <div class="card feature"><div class="ico">🩹</div><div><h3>Link নিজেই ঠিক হয়</h3><p>Server-এ কোনো মুভি বদলালে app নিজেই নতুন link খুঁজে নেয়।</p></div></div>
+          <div class="card feature"><div class="ico">🔐</div><div><h3>Google দিয়ে Sign in</h3><p>এক tap-এ login। Watchlist আর Continue Watching ফিরে আসে।</p></div></div>
+          <div class="card feature"><div class="ico">🤝</div><div><h3>Community Fix</h3><p>কোনো মুভির নাম বা poster ভুল? ঠিক করুন, সবার app-এ ঠিক হয়ে যাবে।</p></div></div>
+          <div class="card feature"><div class="ico">🏆</div><div><h3>নতুন Category</h3><p>South Indian, Foreign আর IMDb Top 250 আলাদা row-তে।</p></div></div>
+          <div class="card feature"><div class="ico">🔔</div><div><h3>Auto Update</h3><p>নতুন version এলে app নিজেই জানিয়ে দেবে।</p></div></div>
+          <div class="card feature"><div class="ico">📱</div><div><h3>নতুন ফোনেও চলে</h3><p>Android 15+ এর 16 KB support, কোনো warning আসবে না।</p></div></div>
+        </div>
+      </div>
+    </section>
 
-        <div class="device-row">
-          <div class="device-info">
-            <h4>Standalone Portable (.exe)</h4>
-            <p>Zero installation required • Run directly from any folder or flash drive</p>
+    <!-- ===== Install ===== -->
+    <section class="alt" id="install">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">How to install</div>
+          <h2>৩ ধাপে Install করুন</h2>
+        </div>
+        <div class="steps">
+          <div class="card step"><div><h3>Download করুন</h3><p>উপরের লাল button চাপুন। APK ফাইলটা আপনার ফোনের Downloads-এ চলে যাবে।</p></div></div>
+          <div class="card step"><div><h3>Install-এর অনুমতি দিন</h3><p>ফাইলটা খুলুন। "Unknown apps" বা "Install unknown apps" জিজ্ঞেস করলে <b>Allow</b> দিন। Play Protect সতর্ক করলে "Install anyway" চাপুন।</p></div></div>
+          <div class="card step"><div><h3>BDIX Wi-Fi-তে খুলুন</h3><p>আপনার ISP-র Wi-Fi-তে থাকা অবস্থায় app খুলুন, server বাছাই করুন। ব্যস, দেখা শুরু! 🍿</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Network check ===== -->
+    <section id="check">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">Network check</div>
+          <h2>আপনার Wi-Fi-তে চলবে কি?</h2>
+          <p>PotFlix চলে ISP-র BDIX server থেকে। তাই নিজের ISP-র Wi-Fi লাগবে, mobile data-তে চলবে না।</p>
+        </div>
+        <div class="net">
+          <div class="card server">
+            <div>
+              <div class="name">DhakaFlix</div>
+              <div class="desc">নিচের button চাপলে একটা ফাইলের list খুললে, আপনার নেটে চলবে ✅</div>
+            </div>
+            <a class="btn" href="http://172.16.50.7/" target="_blank" rel="noopener">খুলে দেখুন ↗</a>
           </div>
-          <a id="btn-download-win-portable"
-            href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.2.0.0.exe"
-            download="PotFlix.2.0.0.exe"
-            onclick="downloadDirect(event, this.href, 'PotFlix.2.0.0.exe')" class="btn-small">
-            Download (97 MB)
-          </a>
-        </div>
-
-        <div class="device-row">
-          <div class="device-info">
-            <h4>Direct VLC Streaming</h4>
-            <p>Requires <a href="https://www.videolan.org/vlc/" target="_blank" style="color:#ff4d55; text-decoration:underline;">VLC Media Player</a> installed on your PC</p>
+          <div class="card server">
+            <div>
+              <div class="name">Nagordola</div>
+              <div class="desc">এক tap-এ check করুন</div>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <span class="status" id="st-nagordola">Check করা হয়নি</span>
+              <button class="btn primary" id="btn-check" type="button">Check</button>
+            </div>
           </div>
-          <a href="https://www.videolan.org/vlc/" target="_blank" class="btn-small" style="background: rgba(255, 100, 0, 0.15); border-color: rgba(255, 100, 0, 0.3);">
-            Get VLC ↗
-          </a>
+          <p class="hint" style="text-align:center">কোনোটাই খুলছে না? আপনার ISP হয়তো এখনো যুক্ত হয়নি। <a href="#contribute" style="color:var(--red);font-weight:600">আমাদের জানান</a>, একসাথে যোগ করব।</p>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- PANEL: Linux -->
-    <div id="panel-linux" class="platform-panel">
-      <!-- Main Linux Download Button -->
-      <a id="download-linux-main"
-        href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.tar.gz"
-        download="potflix-desktop-2.0.0.tar.gz"
-        onclick="downloadDirect(event, this.href, 'potflix-desktop-2.0.0.tar.gz')" class="btn-main">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" y1="15" x2="12" y2="3"></line>
-        </svg>
-        <span id="btn-linux-label">Download for Linux (.tar.gz)</span>
-      </a>
-      <div class="sub-note" id="hero-sub-note-linux">Desktop v2.0.0 • ~120 MB • For Ubuntu, Debian, Fedora, Arch & All x64 Linux Distributions</div>
-
-      <!-- Linux Options Card -->
-      <div class="other-devices">
-        <h3>🐧 Linux Packages</h3>
-
-        <div class="device-row">
-          <div class="device-info">
-            <h4>Zip Archive (.zip)</h4>
-            <p>Extract and run <code>./potflix-desktop</code> on any Linux distribution</p>
-          </div>
-          <a id="btn-download-linux-zip"
-            href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.zip"
-            download="potflix-desktop-2.0.0.zip"
-            onclick="downloadDirect(event, this.href, 'potflix-desktop-2.0.0.zip')" class="btn-small">
-            Download (120 MB)
-          </a>
+    <!-- ===== FAQ ===== -->
+    <section class="alt" id="faq">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">FAQ</div>
+          <h2>সাধারণ প্রশ্ন</h2>
         </div>
-
-        <div class="device-row">
-          <div class="device-info">
-            <h4>VLC Streaming Dependency</h4>
-            <p>Ensure <code>vlc</code> is installed (e.g. <code>sudo apt install vlc</code>)</p>
-          </div>
-          <span class="btn-small" style="opacity: 0.7; cursor: default;">Ready</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Wi-Fi Compatibility Tester -->
-    <div class="tester-card">
-      <div class="tester-header">
-        <div class="tester-icon-badge">📶</div>
-        <div>
-          <h3>Wi-Fi Compatibility Tester</h3>
-          <p>Test if your current Wi-Fi or broadband network can stream from PotFlix servers</p>
+        <div class="faq">
+          <details>
+            <summary>PotFlix কি ফ্রি?</summary>
+            <div class="body"><p>হ্যাঁ, পুরোপুরি ফ্রি। কোনো subscription বা বিজ্ঞাপন নেই। মুভিগুলো আপনার ISP-র BDIX server থেকেই চলে।</p></div>
+          </details>
+          <details>
+            <summary>"App not installed" দেখাচ্ছে, কী করব?</summary>
+            <div class="body"><p>পুরনো PotFlix Uninstall করে আবার Install করুন। v3.1.0 থেকে app-এর নতুন signature, তাই এই একবার এটা করতে হবে।</p></div>
+          </details>
+          <details>
+            <summary>Mobile data-তে চলবে?</summary>
+            <div class="body"><p>না। BDIX server শুধু ISP-র নিজের network-এর ভেতরে কাজ করে। তাই ISP-র Wi-Fi বা broadband লাগবে।</p></div>
+          </details>
+          <details>
+            <summary>আমার ফোনের জন্য কোন ফাইল?</summary>
+            <div class="body">
+              <p>বেশিরভাগ ফোনে (Samsung, Xiaomi, Realme, Pixel, OnePlus…) উপরের লাল button-এর <b class="en">arm64-v8a</b> ফাইলটাই ঠিক।</p>
+              <p>খুব পুরনো বা কম দামের ফোনে install না হলে <a href="#more-downloads">armeabi-v7a</a> ফাইলটা নিন।</p>
+            </div>
+          </details>
+          <details>
+            <summary>Watchlist আর history কি হারিয়ে যাবে?</summary>
+            <div class="body">
+              <p>Google দিয়ে Sign in করলে আপনার Watchlist আর Continue Watching cloud-এ save থাকে, নতুন ফোনে বা reinstall-এর পরেও ফিরে আসে।</p>
+              <p>আগে email দিয়ে account খুলেছিলেন? একই Gmail দিয়ে Google Sign in করুন।</p>
+            </div>
+          </details>
+          <details>
+            <summary>মুভির নাম বা poster ভুল দেখাচ্ছে</summary>
+            <div class="body"><p>মুভিটা খুলে TMDB edit button চাপুন আর ঠিকটা বেছে নিন। Google দিয়ে Sign in করা থাকলে আপনার fix সবার app-এ চলে যাবে 🤝</p></div>
+          </details>
+          <details>
+            <summary>iPhone-এ চলবে?</summary>
+            <div class="body"><p>এখনো না। PotFlix এখন Android আর Windows/Linux কম্পিউটারের জন্য।</p></div>
+          </details>
         </div>
       </div>
+    </section>
 
-      <div class="server-status-list">
-        <div class="server-status-item">
-          <div>
-            <span class="server-name">Nagordola CDN (Global / BDIX)</span>
-            <span class="server-desc">Primary CDN streaming server</span>
-          </div>
-          <span id="badge-nagordola" class="status-badge status-pending">Not Tested</span>
+    <!-- ===== More downloads ===== -->
+    <section id="more-downloads">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">All downloads</div>
+          <h2>অন্য ফোন বা কম্পিউটার</h2>
         </div>
-
-        <div class="server-status-item">
-          <div>
-            <span class="server-name">Dhakaflix (Local BDIX FTP)</span>
-            <span class="server-desc">Local 172.16.50.4 BDIX ISP network</span>
-          </div>
-          <span id="badge-dhakaflix" class="status-badge status-pending">Not Tested</span>
+        <div class="faq">
+          <details open>
+            <summary>📱 Android: সব ফাইল</summary>
+            <div class="body">
+              <div class="dl-list">
+                <div class="dl-row">
+                  <div><div class="t en">arm64-v8a</div><div class="d">বেশিরভাগ ফোন (প্রস্তাবিত)</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk">Download</a>
+                </div>
+                <div class="dl-row">
+                  <div><div class="t en">armeabi-v7a</div><div class="d">পুরনো বা কম দামের ফোন</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk">Download</a>
+                </div>
+                <div class="dl-row">
+                  <div><div class="t en">x86_64</div><div class="d">Emulator / Android TV box (কিছু)</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk">Download</a>
+                </div>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>💻 Windows / Linux (Desktop v2.0.0)</summary>
+            <div class="body">
+              <div class="dl-list">
+                <div class="dl-row">
+                  <div><div class="t">Windows Installer</div><div class="d">Windows 10/11, 64-bit</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.Setup.2.0.0.exe">Download</a>
+                </div>
+                <div class="dl-row">
+                  <div><div class="t">Windows Portable</div><div class="d">Install ছাড়াই চলে</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.2.0.0.exe">Download</a>
+                </div>
+                <div class="dl-row">
+                  <div><div class="t">Linux (.tar.gz)</div><div class="d">Ubuntu, Debian, Fedora, Arch</div></div>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.tar.gz">Download</a>
+                </div>
+              </div>
+            </div>
+          </details>
+          <details id="older">
+            <summary>🕘 আগের সব version</summary>
+            <div class="body">
+              <p>সাধারণত সর্বশেষ version-টাই নিন। পুরনো version শুধু দরকার হলে।</p>
+              <div class="older" id="older-list"><p class="hint">লোড হচ্ছে…</p></div>
+              <p style="margin-top:10px"><a href="https://github.com/ReduanNurLabid/PotFlix/releases" target="_blank" rel="noopener">GitHub-এ সব release দেখুন ↗</a></p>
+            </div>
+          </details>
         </div>
       </div>
+    </section>
 
-      <div id="test-result-banner" class="test-result-banner" style="display: none;"></div>
-
-      <button id="btn-test-wifi" class="btn-test" onclick="runWifiTest()">
-        <span id="test-spinner" class="spinner" style="display:none;"></span>
-        <span id="test-btn-text">⚡ Test My Wi-Fi Connection</span>
-      </button>
-    </div>
-
-    <!-- All Released Versions Component -->
-    <div class="releases-card" id="releases-section">
-      <div class="releases-header">
-        <div class="releases-header-left">
-          <div class="tester-icon-badge"
-            style="background: rgba(0, 150, 255, 0.12); border-color: rgba(0, 150, 255, 0.25); font-size: 20px;">
-            📦
-          </div>
-          <div>
-            <h3 style="font-size: 18px; font-weight: 700;">Release History & All Versions</h3>
-            <p style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">
-              Direct APK downloads and changelogs for all releases
-            </p>
-          </div>
+    <!-- ===== Contribute ===== -->
+    <section class="alt" id="contribute">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="eyebrow en">Help PotFlix grow</div>
+          <h2>আপনার ISP-কেও যোগ করুন</h2>
+          <p>প্রতিটা ISP-র BDIX server শুধু তাদের নিজের network-এ চলে, তাই আপনার সাহায্য লাগবে।</p>
         </div>
-        <button class="btn-refresh-releases" onclick="loadReleases(true)" title="Fetch newest releases from GitHub">
-          <span id="releases-spinner" class="spinner" style="display:none; width:12px; height:12px;"></span>
-          <span id="releases-refresh-text">↻ Refresh</span>
-        </button>
-      </div>
-
-      <div id="releases-list" class="releases-list">
-        <div style="text-align: center; padding: 24px; color: var(--text-muted);">
-          <div class="spinner" style="display: inline-block; margin-bottom: 8px;"></div>
-          <div>Loading released versions...</div>
+        <div class="grid">
+          <div class="card feature"><div class="ico">🔌</div><div><h3>Server-এর খবর দিন</h3><p>একটা ছোট script চালিয়ে report পাঠান। Coding জানার দরকার নেই।</p><p style="margin-top:10px"><a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/issues/new?template=new-server.yml" target="_blank" rel="noopener">Server জানান ↗</a></p></div></div>
+          <div class="card feature"><div class="ico">🧑‍💻</div><div><h3>Developer?</h3><p>Kotlin + Jetpack Compose। নতুন server বা feature যোগ করার পুরো guide আছে।</p><p style="margin-top:10px"><a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/blob/android/CONTRIBUTING.md" target="_blank" rel="noopener">Guide পড়ুন ↗</a></p></div></div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Features -->
-    <div class="features">
-      <div class="feature-card">
-        <div class="feature-icon">🚀</div>
-        <h4>75% Smaller</h4>
-        <p>Optimized architecture splits for lightning-fast downloads and minimal storage usage.</p>
+    <!-- ===== Love ===== -->
+    <section id="love">
+      <div class="wrap love">
+        <div class="heart" aria-hidden="true">❤️</div>
+        <h2>আপনাদের ভালোবাসায় PotFlix</h2>
+        <p>একটা ছোট side project হিসেবে শুরু করেছিলাম। আজ আপনাদের feedback, bug report আর সাপোর্টে PotFlix এতদূর এসেছে। এই পুরো যাত্রাটা আমার জন্য অসাধারণ একটা অভিজ্ঞতা। আপনারা আছেন বলেই PotFlix আছে 💛</p>
+        <p class="sign">– Reduan</p>
+        <div class="connect">
+          <a class="btn primary" href="https://t.me/PotFlixx" target="_blank" rel="noopener">Telegram group-এ আসুন</a>
+          <a class="btn" href="https://reduanlabid.web.app" target="_blank" rel="noopener">আমার সাথে যোগাযোগ ↗</a>
+          <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix" target="_blank" rel="noopener">GitHub ⭐</a>
+        </div>
       </div>
-      <div class="feature-card">
-        <div class="feature-icon">🎛️</div>
-        <h4>Player Controls</h4>
-        <p>Gesture brightness, volume swipe, double-tap seek, and instant episode selector.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📥</div>
-        <h4>Offline Downloads</h4>
-        <p>Download movies and episodes in the background with real-time visual progress.</p>
-      </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <footer>
-    <p>PotFlix is an open-source media client. View source code on <a href="https://github.com/ReduanNurLabid/PotFlix"
-        target="_blank">GitHub</a>.</p>
+    <div class="wrap">
+      <div class="links">
+        <a href="https://t.me/PotFlixx" target="_blank" rel="noopener">Telegram</a>
+        <a href="https://github.com/ReduanNurLabid/PotFlix" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://reduanlabid.web.app" target="_blank" rel="noopener">Reduan Labid</a>
+      </div>
+      <p>PotFlix নিজে কোনো ফাইল host করে না। সব কনটেন্ট আপনার ISP-র BDIX server থেকে আসে।</p>
+      <p class="en" style="margin-top:6px">Made with ❤️ in Bangladesh</p>
+    </div>
   </footer>
 
+  <!-- Sticky download bar on phones -->
+  <div class="sticky-dl" id="sticky-dl" aria-hidden="true">
+    <a class="btn-main" href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk" tabindex="-1">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span id="sticky-label">Download PotFlix v3.1.0</span>
+    </a>
+  </div>
+
   <script>
-    async function testNagordola() {
-      const start = performance.now();
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
+    const REPO = 'ReduanNurLabid/PotFlix';
+    const toBn = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+
+    // ---------- Cached GitHub API (60 requests/hour per IP, shared by many mobile users) ----------
+    async function cachedJson(url, key, maxAgeMs) {
       try {
-        // Outside its BDIX network Nagordola answers instantly with "403 Forbidden", so a
-        // no-cors ping always "succeeds". Read the real API answer instead: only a 200 with an
-        // AList success body counts (the 403 page has no CORS headers, so it throws here).
-        const res = await fetch('https://cdn.nagordola.com.bd/api/public/settings?t=' + Date.now(), {
-          mode: 'cors',
-          cache: 'no-store',
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (!res.ok) return { success: false };
-        const body = await res.json().catch(() => null);
-        if (!body || body.code !== 200) return { success: false };
-        const latency = Math.round(performance.now() - start);
-        return { success: true, latency };
-      } catch (e) {
-        clearTimeout(timer);
-        return { success: false };
-      }
+        const hit = JSON.parse(localStorage.getItem(key) || 'null');
+        if (hit && Date.now() - hit.t < maxAgeMs) return hit.v;
+      } catch (e) {}
+      const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const v = await res.json();
+      try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), v })); } catch (e) {}
+      return v;
     }
 
-    function testDhakaflix() {
-      return new Promise((resolve) => {
-        const start = performance.now();
+    // ---------- Latest Android version & size (links already work without this) ----------
+    (async function fillLatest() {
+      try {
+        const list = await cachedJson(`https://api.github.com/repos/${REPO}/releases?per_page=20`, 'pf-releases', 60 * 60 * 1000);
+        const android = list.find(r => (r.tag_name || '').startsWith('Android.') && !r.draft && !r.prerelease);
+        if (!android) return;
+        const ver = android.tag_name.replace('Android.', '');
+        const apk = (android.assets || []).find(a => a.name.includes('arm64-v8a'));
+        const mb = apk ? Math.round(apk.size / 1048576) : null;
+        document.getElementById('ver-tag').textContent = ver;
+        document.getElementById('dl-sub').textContent = `${ver} · APK${mb ? ` · ${mb} MB` : ''}`;
+        document.getElementById('sticky-label').textContent = `Download PotFlix ${ver}`;
+        window.__pfReleases = list;
+      } catch (e) { /* keep the static v3.1.0 text */ }
+    })();
+
+    // ---------- Device hint ----------
+    (function deviceHint() {
+      const ua = navigator.userAgent;
+      const note = document.getElementById('device-note');
+      let msg = '';
+      if (/iPhone|iPad|iPod/i.test(ua)) msg = '📱 আপনি iPhone/iPad ব্যবহার করছেন। PotFlix এখনো শুধু Android আর কম্পিউটারের জন্য।';
+      else if (!/Android/i.test(ua) && /Windows|Macintosh|Linux/i.test(ua)) msg = '💻 কম্পিউটার থেকে দেখছেন? ফোনে এই page খুলে Download করুন, অথবা নিচে Windows/Linux version নিন।';
+      if (msg) { note.textContent = msg; note.style.display = 'block'; }
+    })();
+
+    // ---------- Screenshots: put PNG/JPG files in docs/screenshots/ named 1..8 ----------
+    (function loadShots() {
+      const names = ['১. Home', '২. Movie details', '৩. Series', '৪. Player', '৫. Search', '৬. Settings', '৭', '৮'];
+      const box = document.getElementById('shots');
+      let shown = 0;
+      names.forEach((cap, i) => {
+        const fig = document.createElement('figure');
+        fig.className = 'phone';
+        fig.hidden = true;
         const img = new Image();
-        let finished = false;
-        const timer = setTimeout(() => {
-          if (!finished) {
-            finished = true;
-            img.src = '';
-            resolve({ success: false, reason: 'timeout' });
-          }
-        }, 3500);
-
+        img.loading = 'lazy';
+        img.alt = 'PotFlix screenshot ' + (i + 1);
+        const exts = ['png', 'jpg', 'webp'];
+        let e = 0;
+        img.onerror = () => { if (++e < exts.length) img.src = `screenshots/${i + 1}.${exts[e]}`; else fig.remove(); };
         img.onload = () => {
-          if (!finished) {
-            finished = true;
-            clearTimeout(timer);
-            resolve({ success: true, latency: Math.round(performance.now() - start) });
-          }
+          fig.hidden = false;
+          if (++shown === 1) document.getElementById('screens').hidden = false;
         };
-
-        img.onerror = () => {
-          if (!finished) {
-            finished = true;
-            clearTimeout(timer);
-            const elapsed = performance.now() - start;
-            if (elapsed > 80 && elapsed < 3300) {
-              resolve({ success: true, latency: Math.round(elapsed) });
-            } else {
-              resolve({ success: false, reason: 'error' });
-            }
-          }
-        };
-
-        img.src = 'http://172.16.50.4/favicon.ico?' + Date.now();
+        img.src = `screenshots/${i + 1}.${exts[0]}`;
+        fig.appendChild(img);
+        const fc = document.createElement('figcaption');
+        fc.textContent = cap.replace(/^[০-৯]+\.\s*/, '') || '';
+        if (fc.textContent.length > 1) fig.appendChild(fc);
+        box.appendChild(fig);
       });
-    }
+    })();
 
-    async function runWifiTest() {
-      const btn = document.getElementById('btn-test-wifi');
-      const btnText = document.getElementById('test-btn-text');
-      const spinner = document.getElementById('test-spinner');
-      const badgeNagordola = document.getElementById('badge-nagordola');
-      const badgeDhakaflix = document.getElementById('badge-dhakaflix');
-      const banner = document.getElementById('test-result-banner');
-
-      btn.disabled = true;
-      spinner.style.display = 'inline-block';
-      btnText.textContent = 'Testing connection...';
-      banner.style.display = 'none';
-
-      badgeNagordola.className = 'status-badge status-testing';
-      badgeNagordola.textContent = 'Testing...';
-      badgeDhakaflix.className = 'status-badge status-testing';
-      badgeDhakaflix.textContent = 'Testing...';
-
-      const [resNagordola, resDhakaflix] = await Promise.all([
-        testNagordola(),
-        testDhakaflix()
-      ]);
-
-      spinner.style.display = 'none';
-      btn.disabled = false;
-      btnText.textContent = '🔄 Retest Connection';
-
-      // Update Nagordola badge
-      if (resNagordola.success) {
-        badgeNagordola.className = 'status-badge status-online';
-        badgeNagordola.textContent = `Online • ${resNagordola.latency}ms`;
-      } else {
-        badgeNagordola.className = 'status-badge status-offline';
-        badgeNagordola.textContent = 'Offline';
-      }
-
-      // Update Dhakaflix badge
-      if (resDhakaflix.success) {
-        badgeDhakaflix.className = 'status-badge status-online';
-        badgeDhakaflix.textContent = `Online • ${resDhakaflix.latency}ms`;
-      } else {
-        badgeDhakaflix.className = 'status-badge status-offline';
-        badgeDhakaflix.innerHTML = 'Not Detected (<a href="http://172.16.50.4/" target="_blank" style="color:#ff8080;text-decoration:underline;">Verify</a>)';
-      }
-
-      // Update verdict banner
-      banner.style.display = 'block';
-      if (resNagordola.success && resDhakaflix.success) {
-        banner.className = 'test-result-banner banner-success';
-        banner.innerHTML = '🚀 <strong>100% Compatible!</strong> Both Dhakaflix (Local BDIX) and Nagordola CDN are reachable on your Wi-Fi.';
-      } else if (resNagordola.success) {
-        banner.className = 'test-result-banner banner-success';
-        banner.innerHTML = '✅ <strong>Compatible!</strong> Your Wi-Fi can stream smoothly from <strong>Nagordola CDN</strong>. Download the app and enjoy!';
-      } else if (resDhakaflix.success) {
-        banner.className = 'test-result-banner banner-success';
-        banner.innerHTML = '⚡ <strong>Compatible!</strong> Your Wi-Fi has direct local peering with <strong>Dhakaflix</strong>.';
-      } else {
-        banner.className = 'test-result-banner banner-warning';
-        banner.innerHTML = '⚠️ <strong>Could not reach streaming servers.</strong> Ensure you are connected to a BDIX-supported broadband Wi-Fi network.';
-      }
-    }
-
-    function switchPlatform(platform) {
-      const tabs = ['android', 'windows', 'linux'];
-      tabs.forEach(t => {
-        const tabEl = document.getElementById(`tab-${t}`);
-        const panelEl = document.getElementById(`panel-${t}`);
-        if (tabEl) tabEl.classList.toggle('active', t === platform);
-        if (panelEl) panelEl.classList.toggle('active', t === platform);
-      });
-    }
-
-    function autoDetectPlatform() {
-      const ua = (navigator.userAgent || '').toLowerCase();
-      if (ua.includes('win')) {
-        switchPlatform('windows');
-      } else if (ua.includes('linux') && !ua.includes('android')) {
-        switchPlatform('linux');
-      } else {
-        switchPlatform('android');
-      }
-    }
-
-    function updateHeroElements(releases) {
-      if (!releases || !releases.length) return;
-
-      const androidRel = releases.find(r => (r.tag_name || '').startsWith('Android') || (r.assets || []).some(a => a.name.endsWith('.apk'))) || releases[0];
-      const desktopRel = releases.find(r => (r.tag_name || '').startsWith('Desktop') || (r.assets || []).some(a => a.name.endsWith('.exe') || a.name.endsWith('.tar.gz') || a.name.endsWith('.zip'))) || releases[0];
-
-      // Update badge
-      const heroBadge = document.getElementById('hero-badge');
-      if (heroBadge) {
-        const aVer = (androidRel.tag_name || 'v3.0.0').replace('Android.', '');
-        const dVer = (desktopRel.tag_name || 'v2.0.0').replace('Desktop.', '');
-        heroBadge.textContent = `PotFlix ${aVer} (Android) • ${dVer} (Desktop) • BDIX Connected Networks Only`;
-      }
-
-      // Update Android Panel
-      if (androidRel && androidRel.assets) {
-        const aVer = (androidRel.tag_name || 'v3.0.0').replace('Android.', '');
-        const arm64Asset = androidRel.assets.find(a => a.name && (a.name.includes('arm64') || a.name.includes('v8a')));
-        const armv7Asset = androidRel.assets.find(a => a.name && (a.name.includes('armeabi') || a.name.includes('armv7') || a.name.includes('v7a')));
-        const uniAsset = androidRel.assets.find(a => a.name && (a.name.includes('x86') || a.name.includes('universal') || (a.name.endsWith('.apk') && a !== arm64Asset && a !== armv7Asset)));
-
-        const arm64Mb = arm64Asset && arm64Asset.size ? Math.round(arm64Asset.size / (1024 * 1024)) : 54;
-        const armv7Mb = armv7Asset && armv7Asset.size ? Math.round(armv7Asset.size / (1024 * 1024)) : 50;
-        const uniMb = uniAsset && uniAsset.size ? Math.round(uniAsset.size / (1024 * 1024)) : 61;
-
-        const heroSubNote = document.getElementById('hero-sub-note');
-        if (heroSubNote) {
-          heroSubNote.textContent = `${aVer} • ~${arm64Mb} MB • For Samsung, Xiaomi, Pixel, OnePlus & Modern Phones (ARM64)`;
-        }
-
-        const mainBtn = document.getElementById('download-main');
-        if (mainBtn && arm64Asset && arm64Asset.browser_download_url) {
-          mainBtn.href = arm64Asset.browser_download_url;
-          mainBtn.setAttribute('download', arm64Asset.name);
-          mainBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${arm64Asset.name}')`);
-        }
-
-        const armv7Btn = document.getElementById('btn-download-armv7');
-        if (armv7Btn) {
-          armv7Btn.textContent = `Download (${armv7Mb} MB)`;
-          if (armv7Asset && armv7Asset.browser_download_url) {
-            armv7Btn.href = armv7Asset.browser_download_url;
-            armv7Btn.setAttribute('download', armv7Asset.name);
-            armv7Btn.setAttribute('onclick', `downloadDirect(event, this.href, '${armv7Asset.name}')`);
-          }
-        }
-
-        const uniBtn = document.getElementById('btn-download-universal');
-        if (uniBtn) {
-          uniBtn.textContent = `Download (${uniMb} MB)`;
-          if (uniAsset && uniAsset.browser_download_url) {
-            uniBtn.href = uniAsset.browser_download_url;
-            uniBtn.setAttribute('download', uniAsset.name);
-            uniBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${uniAsset.name}')`);
-          }
-        }
-      }
-
-      // Update Windows & Linux Panels
-      if (desktopRel && desktopRel.assets) {
-        const dVer = (desktopRel.tag_name || 'v2.0.0').replace('Desktop.', '');
-        const winInstaller = desktopRel.assets.find(a => a.name && a.name.toLowerCase().includes('setup') && a.name.endsWith('.exe')) || desktopRel.assets.find(a => a.name.endsWith('.exe'));
-        const winPortable = desktopRel.assets.find(a => a.name && a.name.endsWith('.exe') && a !== winInstaller);
-
-        const winInstallerMb = winInstaller && winInstaller.size ? Math.round(winInstaller.size / (1024 * 1024)) : 97;
-        const winPortableMb = winPortable && winPortable.size ? Math.round(winPortable.size / (1024 * 1024)) : 97;
-
-        const subNoteWin = document.getElementById('hero-sub-note-windows');
-        if (subNoteWin) {
-          subNoteWin.textContent = `${dVer} • ~${winInstallerMb} MB • For Windows 10 & 11 (64-bit) with Desktop & Start Menu Shortcuts`;
-        }
-
-        const mainWinBtn = document.getElementById('download-win-main');
-        if (mainWinBtn && winInstaller && winInstaller.browser_download_url) {
-          mainWinBtn.href = winInstaller.browser_download_url;
-          mainWinBtn.setAttribute('download', winInstaller.name);
-          mainWinBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${winInstaller.name}')`);
-        }
-
-        const winPortableBtn = document.getElementById('btn-download-win-portable');
-        if (winPortableBtn) {
-          winPortableBtn.textContent = `Download (${winPortableMb} MB)`;
-          if (winPortable && winPortable.browser_download_url) {
-            winPortableBtn.href = winPortable.browser_download_url;
-            winPortableBtn.setAttribute('download', winPortable.name);
-            winPortableBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${winPortable.name}')`);
-          }
-        }
-
-        const linuxTar = desktopRel.assets.find(a => a.name && (a.name.endsWith('.tar.gz') || a.name.endsWith('.tgz')));
-        const linuxZip = desktopRel.assets.find(a => a.name && a.name.endsWith('.zip'));
-
-        const linuxTarMb = linuxTar && linuxTar.size ? Math.round(linuxTar.size / (1024 * 1024)) : 120;
-        const linuxZipMb = linuxZip && linuxZip.size ? Math.round(linuxZip.size / (1024 * 1024)) : 120;
-
-        const subNoteLinux = document.getElementById('hero-sub-note-linux');
-        if (subNoteLinux) {
-          subNoteLinux.textContent = `${dVer} • ~${linuxTarMb} MB • For Ubuntu, Debian, Fedora, Arch & All x64 Linux Distributions`;
-        }
-
-        const mainLinuxBtn = document.getElementById('download-linux-main');
-        if (mainLinuxBtn && linuxTar && linuxTar.browser_download_url) {
-          mainLinuxBtn.href = linuxTar.browser_download_url;
-          mainLinuxBtn.setAttribute('download', linuxTar.name);
-          mainLinuxBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${linuxTar.name}')`);
-        }
-
-        const linuxZipBtn = document.getElementById('btn-download-linux-zip');
-        if (linuxZipBtn) {
-          linuxZipBtn.textContent = `Download (${linuxZipMb} MB)`;
-          if (linuxZip && linuxZip.browser_download_url) {
-            linuxZipBtn.href = linuxZip.browser_download_url;
-            linuxZipBtn.setAttribute('download', linuxZip.name);
-            linuxZipBtn.setAttribute('onclick', `downloadDirect(event, this.href, '${linuxZip.name}')`);
-          }
-        }
-      }
-    }
-
-    /* Dynamic Release Pipeline Fetcher */
-    async function loadReleases(isManual = false) {
-      const listContainer = document.getElementById('releases-list');
-      const spinner = document.getElementById('releases-spinner');
-      const btnText = document.getElementById('releases-refresh-text');
-
-      if (isManual) {
-        spinner.style.display = 'inline-block';
-        btnText.textContent = 'Fetching...';
-      }
-
-      const fallbackReleases = [
-        {
-          tag_name: "Desktop.v2.0.0",
-          name: "PotFlix Desktop v2.0.0 (Windows & Linux)",
-          published_at: "2026-09-12T00:00:00Z",
-          body: "Major Desktop v2.0 Release: Advanced subtitle engine with live overlay styling, timing sync, custom font sizes, and local subtitle picker; official brand icon across window, taskbar, and installer; smart TV shows categorization in Watchlist; and cross-platform setup files.",
-          assets: [
-            { name: "PotFlix.Setup.2.0.0.exe", size: 97323188, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.Setup.2.0.0.exe" },
-            { name: "PotFlix.2.0.0.exe", size: 97103192, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/PotFlix.2.0.0.exe" },
-            { name: "potflix-desktop-2.0.0.tar.gz", size: 120137535, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.tar.gz" },
-            { name: "potflix-desktop-2.0.0.zip", size: 120506875, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v2.0.0/potflix-desktop-2.0.0.zip" }
-          ]
-        },
-        {
-          tag_name: "Android.v3.0.0",
-          name: "PotFlix v3.0.0",
-          published_at: "2026-09-06T00:00:00Z",
-          body: "Major v3.0 Release: Redesigned Settings & TMDB Modal, Community Chat integration, Subtitle Player fix, Auth & Guest Mode, Smart Network & Offline streaming, and scrolling crash fix.",
-          assets: [
-            { name: "potflix-arm64-v8a-release.apk", size: 54056358, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk" },
-            { name: "potflix-armeabi-v7a-release.apk", size: 50005060, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk" },
-            { name: "potflix-x86_64-release.apk", size: 61040301, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk" }
-          ]
-        },
-        {
-          tag_name: "Android.v2.1.4",
-          name: "PotFlix v2.1.4",
-          published_at: "2026-09-05T00:00:00Z",
-          body: "Restored TMDB API key fallback, added Custom TMDB API Key setting under Settings > Metadata & TMDB, GPU hardware acceleration, and pull-down refresh.",
-          assets: [
-            { name: "potflix-arm64-v8a-release.apk", size: 54035194, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-arm64-v8a-release.apk" },
-            { name: "potflix-armeabi-v7a-release.apk", size: 49983896, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-armeabi-v7a-release.apk" },
-            { name: "potflix-x86_64-release.apk", size: 61019137, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.4/potflix-x86_64-release.apk" }
-          ]
-        },
-        {
-          tag_name: "Android.v2.1.3",
-          name: "PotFlix v2.1.3",
-          published_at: "2026-09-05T00:00:00Z",
-          body: "GPU Hardware acceleration with MediaCodec, black screen resume fix, pull-down to refresh across screens, and delete from Continue Watching.",
-          assets: [
-            { name: "potflix-arm64-v8a-release.apk", size: 54000000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-arm64-v8a-release.apk" },
-            { name: "potflix-armeabi-v7a-release.apk", size: 49900000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-armeabi-v7a-release.apk" },
-            { name: "potflix-x86_64-release.apk", size: 61000000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.3/potflix-x86_64-release.apk" }
-          ]
-        },
-        {
-          tag_name: "Android.v2.1.2",
-          name: "PotFlix v2.1.2",
-          published_at: "2026-09-05T00:00:00Z",
-          body: "Architecture splits (~51MB ARM64, ~47MB ARMv7), Nagordola CDN streaming, vector logo branding, and player controls.",
-          assets: [
-            { name: "potflix-arm64-v8a-release.apk", size: 53971200, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-arm64-v8a-release.apk" },
-            { name: "potflix-armeabi-v7a-release.apk", size: 49926400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-armeabi-v7a-release.apk" },
-            { name: "potflix-universal-release.apk", size: 191462400, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.1.2/potflix-universal-release.apk" }
-          ]
-        },
-        {
-          tag_name: "Android.v2.0.0",
-          name: "PotFlix Android v2.1.1",
-          published_at: "2026-08-23T13:02:20Z",
-          body: "Initial release with full media catalog, DhakaFlix FTP & Nagordola server integration, and offline downloads.",
-          assets: [
-            { name: "potflix.v2.1.1.apk", size: 195808800, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v2.0.0/potflix.v2.1.1.apk" }
-          ]
-        },
-        {
-          tag_name: "Android.v1.0.0",
-          name: "PotFlix Android v1.0.0",
-          published_at: "2026-07-25T13:00:57Z",
-          body: "First Android preview release.",
-          assets: [
-            { name: "potflix.v1.0.0.apk", size: 19160000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/Android.v1.0.0/potflix.v1.0.0.apk" }
-          ]
-        },
-        {
-          tag_name: "v2.0.0",
-          name: "PotFlix Desktop v2.0.0 (Legacy Windows)",
-          published_at: "2026-04-11T23:05:02Z",
-          body: "Legacy Windows desktop client with VLC integration.",
-          assets: [
-            { name: "PotFlix.Setup.2.0.0.exe", size: 87960000, browser_download_url: "https://github.com/ReduanNurLabid/PotFlix/releases/download/v2.0.0/PotFlix.Setup.2.0.0.exe" }
-          ]
-        }
-      ];
-
-      let releases = [];
+    // ---------- Nagordola check: only a real API answer counts ----------
+    // Outside its network Nagordola answers instantly with "403 Forbidden" (no CORS headers),
+    // so a plain "ping" would always look online.
+    document.getElementById('btn-check').addEventListener('click', async () => {
+      const st = document.getElementById('st-nagordola');
+      st.className = 'status'; st.textContent = 'Check হচ্ছে…';
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const t0 = performance.now();
       try {
-        const res = await fetch('https://api.github.com/repos/ReduanNurLabid/PotFlix/releases', {
-          headers: { 'Accept': 'application/vnd.github.v3+json' }
-        });
-        if (res.ok) {
-          const apiReleases = await res.json();
-          if (Array.isArray(apiReleases) && apiReleases.length > 0) {
-            releases = apiReleases;
-          }
-        }
-      } catch (err) {
-        console.warn('Could not fetch dynamic GitHub releases, trying update.json fallback:', err);
-      }
-
-      // If GitHub releases API failed or is rate-limited, try update.json
-      if (!releases || releases.length === 0) {
-        try {
-          const uRes = await fetch('https://raw.githubusercontent.com/ReduanNurLabid/PotFlix/android/update.json');
-          if (uRes.ok) {
-            const uData = await uRes.json();
-            if (uData && uData.versionName) {
-              const uRelease = {
-                tag_name: "Android.v" + uData.versionName,
-                name: "PotFlix v" + uData.versionName,
-                published_at: new Date().toISOString(),
-                body: uData.releaseNotes || "Latest version update.",
-                assets: [
-                  { name: "potflix-arm64-v8a-release.apk", size: 54035194, browser_download_url: uData.apkUrlArm64 || uData.apkUrl },
-                  { name: "potflix-armeabi-v7a-release.apk", size: 49983896, browser_download_url: uData.apkUrlArmV7 },
-                  { name: "potflix-x86_64-release.apk", size: 61019137, browser_download_url: uData.apkUrlUniversal }
-                ]
-              };
-              releases = [fallbackReleases[0], uRelease, ...fallbackReleases.slice(2)];
-            }
-          }
-        } catch (err) {
-          console.warn('Could not fetch update.json:', err);
-        }
-      }
-
-      if (!releases || releases.length === 0) {
-        releases = fallbackReleases;
-      }
-
-      // Dynamically update the hero badge, sub-notes, and download links
-      updateHeroElements(releases);
-
-      // Render release items
-      listContainer.innerHTML = '';
-      releases.forEach((rel, idx) => {
-        const dateStr = rel.published_at ? new Date(rel.published_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-        const isLatest = (idx === 0);
-        const title = rel.name || rel.tag_name;
-        const tag = rel.tag_name || '';
-        const bodyText = rel.body ? rel.body.trim().replace(/[#*`]/g, '').slice(0, 160) + (rel.body.length > 160 ? '...' : '') : 'Release update.';
-        const isAndroid = tag.startsWith('Android') || (rel.assets || []).some(a => a.name.endsWith('.apk'));
-        const platformBadge = isAndroid 
-          ? '<span style="font-size: 11px; color: #3ddc84; background: rgba(61,220,132,0.12); border: 1px solid rgba(61,220,132,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">📱 Android</span>' 
-          : '<span style="font-size: 11px; color: #00b0ff; background: rgba(0,176,255,0.12); border: 1px solid rgba(0,176,255,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">💻 Desktop</span>';
-
-        let assetsHtml = '';
-        if (rel.assets && rel.assets.length > 0) {
-          assetsHtml = rel.assets.map(asset => {
-            const sizeMb = asset.size ? (asset.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
-            let icon = '📦';
-            if (asset.name.endsWith('.apk')) icon = '📱';
-            else if (asset.name.endsWith('.exe')) icon = '🪟';
-            else if (asset.name.endsWith('.tar.gz') || asset.name.endsWith('.zip')) icon = '🐧';
-            return `
-              <a href="${asset.browser_download_url}" class="asset-btn" download="${asset.name}" onclick="downloadDirect(event, this.href, '${asset.name}')">
-                <span>${icon}</span>
-                <span>${asset.name}</span>
-                <span class="asset-size">(${sizeMb})</span>
-              </a>
-            `;
-          }).join('');
-        } else {
-          assetsHtml = `<a href="https://github.com/ReduanNurLabid/PotFlix/releases/tag/${tag}" class="asset-btn" target="_blank">View on GitHub</a>`;
-        }
-
-        const item = document.createElement('div');
-        item.className = 'release-item';
-        item.innerHTML = `
-          <div class="release-top">
-            <div class="release-tag-group">
-              <span class="release-version">${title}</span>
-              ${isLatest ? '<span class="badge-latest">Latest</span>' : ''}
-              ${platformBadge}
-              <span style="font-size: 11px; color: var(--text-muted); background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px;">${tag}</span>
-            </div>
-            <span class="release-date">${dateStr}</span>
-          </div>
-          <div class="release-notes">${bodyText}</div>
-          <div class="release-assets">${assetsHtml}</div>
-        `;
-        listContainer.appendChild(item);
-      });
-
-      if (isManual) {
-        spinner.style.display = 'none';
-        btnText.textContent = '✓ Updated';
-        setTimeout(() => { btnText.textContent = '↻ Refresh'; }, 2000);
-      }
-    }
-
-    /* Seamless Direct APK & Desktop Downloader (Bypasses popup / new tabs on mobile) */
-    function downloadDirect(e, url, filename) {
-      if (e) e.preventDefault();
-
-      // Visual feedback on active button
-      const targetBtn = e ? e.currentTarget : null;
-      if (targetBtn) {
-        const span = targetBtn.querySelector('span');
-        if (span) {
-          const originalText = span.textContent;
-          span.textContent = '⬇️ Starting Download...';
-          setTimeout(() => { span.textContent = originalText; }, 2500);
-        }
-      }
-
-      // Method 1: Hidden iframe triggers browser download manager without tab navigation or popup window
-      let iframe = document.getElementById('dl-hidden-frame');
-      if (!iframe) {
-        iframe = document.createElement('iframe');
-        iframe.id = 'dl-hidden-frame';
-        iframe.style.display = 'none';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = 'none';
-        document.body.appendChild(iframe);
-      }
-      iframe.src = url;
-
-      // Method 2: In-place download attribute click fallback
-      setTimeout(() => {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename || '';
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => {
-          if (a.parentNode) document.body.removeChild(a);
-        }, 500);
-      }, 250);
-    }
-
-    // Automatically detect platform and load releases when document loads
-    window.addEventListener('DOMContentLoaded', () => {
-      autoDetectPlatform();
-      loadReleases();
+        const res = await fetch('https://cdn.nagordola.com.bd/api/public/settings?t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+        const body = res.ok ? await res.json().catch(() => null) : null;
+        if (!body || body.code !== 200) throw new Error('not reachable');
+        st.className = 'status ok';
+        st.textContent = `চলবে ✅ ${toBn(Math.round(performance.now() - t0))} ms`;
+      } catch (e) {
+        st.className = 'status no';
+        st.textContent = 'এই নেটে চলবে না';
+      } finally { clearTimeout(timer); }
     });
+
+    // ---------- Older versions: loaded only when opened ----------
+    document.getElementById('older').addEventListener('toggle', async function () {
+      if (!this.open || this.dataset.loaded) return;
+      this.dataset.loaded = '1';
+      const box = document.getElementById('older-list');
+      try {
+        const list = window.__pfReleases ||
+          await cachedJson(`https://api.github.com/repos/${REPO}/releases?per_page=20`, 'pf-releases', 60 * 60 * 1000);
+        const android = list.filter(r => (r.tag_name || '').startsWith('Android.'));
+        const latest = android[0] && android[0].tag_name;
+        box.innerHTML = '';
+        android.filter(r => r.tag_name !== latest).forEach(r => {
+          const d = new Date(r.published_at);
+          const apk = (r.assets || []).find(a => a.name.includes('arm64-v8a')) || (r.assets || []).find(a => a.name.endsWith('.apk'));
+          const row = document.createElement('div');
+          row.className = 'older-item';
+          row.innerHTML = `<b class="en">${r.tag_name.replace('Android.', '')}</b> <span class="hint">· ${d.toLocaleDateString('bn-BD', { year: 'numeric', month: 'short', day: 'numeric' })}</span><br>`;
+          const a = document.createElement('a');
+          a.href = apk ? apk.browser_download_url : r.html_url;
+          a.textContent = apk ? 'Download APK' : 'Release page';
+          row.appendChild(a);
+          box.appendChild(row);
+        });
+        if (!box.children.length) box.innerHTML = '<p class="hint">কোনো পুরনো version নেই।</p>';
+      } catch (e) {
+        box.innerHTML = '<p class="hint">এখন list লোড করা গেল না। নিচের GitHub link থেকে দেখুন।</p>';
+      }
+    });
+
+    // ---------- Sticky download bar after the hero scrolls away ----------
+    (function sticky() {
+      const bar = document.getElementById('sticky-dl');
+      const target = document.getElementById('btn-download');
+      if (!('IntersectionObserver' in window)) return;
+      new IntersectionObserver(([e]) => {
+        const show = !e.isIntersecting && e.boundingClientRect.top < 0;
+        bar.classList.toggle('show', show);
+        bar.setAttribute('aria-hidden', String(!show));
+      }).observe(target);
+    })();
   </script>
 </body>
-
 </html>
