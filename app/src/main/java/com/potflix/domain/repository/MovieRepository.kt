@@ -26,6 +26,10 @@ interface MovieRepository {
     /** Fixes history entries saved without a real title/poster and merges their duplicates. */
     suspend fun repairWatchHistory() {}
 
+    /** Library titles in a TMDB genre (movie or tv), most popular first. */
+    suspend fun getTmdbGenreTitles(type: String, tmdbGenreId: Int, limit: Int = 20): Result<List<com.potflix.domain.model.Movie>> =
+        Result.success(emptyList())
+
     /** Adds cloud history entries missing on this device; returns how many were added. */
     suspend fun mergeCloudHistory(cloud: List<com.potflix.domain.model.Movie>): Int = 0
     fun getWatchHistoryFlow(): Flow<List<Movie>>

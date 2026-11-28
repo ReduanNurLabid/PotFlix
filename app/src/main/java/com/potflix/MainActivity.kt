@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
         
         setContent {
             PotFlixTheme {
+              Box(modifier = Modifier.fillMaxSize()) {
                 val navController = rememberNavController()
                 val isTv = remember { com.potflix.util.TvUtils.isTelevision(this@MainActivity) }
                 val startDest = if (serverPreferences.isOnboardingCompleted()) com.potflix.presentation.navigation.Screen.Home.route else com.potflix.presentation.navigation.Screen.Onboarding.route
@@ -91,6 +92,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Spinning-logo intro over the app for a moment on launch
+                com.potflix.presentation.common.LaunchIntro()
+              }
             }
         }
     }

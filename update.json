@@ -1,9 +1,9 @@
 {
-  "versionCode": 310,
-  "versionName": "3.1.0",
+  "versionCode": 311,
+  "versionName": "3.1.1",
   "apkUrl": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArm64": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArmV7": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk",
   "apkUrlUniversal": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk",
-  "releaseNotes": "PotFlix v3.1.0:\n⚠ One-time reinstall needed: this version has a new permanent app signature. Uninstall the old PotFlix, then install this one. Future updates install normally.\n• DhakaFlix works again: fixed the library import that broke after Nagordola was added\n• Faster first start: the newest titles appear in seconds, the rest imports in the background\n• Smart sync: only checks what changed on the server (new movies, replaced releases, renamed series)\n• Dead links repair themselves when a release is replaced on the server\n• Google Sign-In: email/password is retired; old accounts move over and keep their data\n• Your watchlist and Continue Watching now restore after signing in\n• Community title fixes: correct a TMDB match once and everyone gets it\n• Fixed categories: South Indian, Foreign and IMDb Top 250 rows\n• Cleaner titles (no more \"01 - Iron Man\") and fixed Continue Watching titles/posters\n• Nagordola is no longer shown as reachable when it isn't\n• Android 15+ 16 KB page-size support (no more compatibility warning)"
+  "releaseNotes": "PotFlix v3.1.1:\n• Trending is now a slideshow: swipe through the top 10, auto-plays and pauses when you touch it\n• Trending fixed: no more old movies showing up as trending\n• New genre rows on Movies and Series: Action, Sci-Fi, Comedy, Horror, Drama, Mystery and more\n• Redesigned Search: one-line search bar, cleaner recent searches and Browse by Genre tiles\n• My List: Saved and Downloads in clear tabs (long-press to remove)\n• Smooth spinning-logo intro and loading animation\n• Android TV: the remote now reaches every button (player controls, rows, Top 10), with clear focus highlights; OK no longer opens things twice\n• Continue Watching shows proper titles and posters\n• Already on v3.1.0? Just tap Update, no reinstall needed this time"
 }

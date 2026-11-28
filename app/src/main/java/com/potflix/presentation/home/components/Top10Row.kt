@@ -1,5 +1,6 @@
 package com.potflix.presentation.home.components
 
+import com.potflix.presentation.common.focusRing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -77,6 +78,7 @@ private fun Top10Item(
         modifier = Modifier
             .width(165.dp)
             .height(200.dp)
+            .focusRing(androidx.compose.foundation.shape.RoundedCornerShape(12.dp), focusedScale = 1.06f)
             .clickable { onClick() }
     ) {
         // Large Rank Number overlay on bottom left

@@ -81,9 +81,11 @@ fun SearchScreen(
                     onValueChange = { viewModel.onQueryChange(it) },
                     placeholder = {
                         Text(
-                            text = "Search movies, TV shows, actors...",
+                            text = "Search movies, series, actors",
                             color = Color.White.copy(alpha = 0.45f),
-                            fontSize = 14.sp
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     },
                     leadingIcon = {
@@ -112,6 +114,7 @@ fun SearchScreen(
                         }
                     },
                     singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
@@ -282,48 +285,48 @@ fun SearchScreen(
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color.White.copy(alpha = 0.04f))
                                 ) {
-                                    items(recentSearches) { recent ->
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = Color(0xFF1E1E1E),
-                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
-                                            onClick = {
-                                                viewModel.onQueryChange(recent)
-                                                viewModel.saveRecentSearch(recent)
-                                            }
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.History,
-                                                    contentDescription = null,
-                                                    tint = Color.Gray,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = recent,
-                                                    color = Color.White,
-                                                    fontSize = 12.sp
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                IconButton(
-                                                    onClick = { viewModel.removeRecentSearch(recent) },
-                                                    modifier = Modifier.size(18.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = "Remove",
-                                                        tint = Color.Gray,
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
+                                    recentSearches.take(6).forEachIndexed { index, recent ->
+                                        if (index > 0) {
+                                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), modifier = Modifier.padding(start = 48.dp))
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    viewModel.onQueryChange(recent)
+                                                    viewModel.saveRecentSearch(recent)
                                                 }
+                                                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.History,
+                                                contentDescription = null,
+                                                tint = Color.White.copy(alpha = 0.45f),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(14.dp))
+                                            Text(
+                                                text = recent,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                fontSize = 15.sp,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            IconButton(onClick = { viewModel.removeRecentSearch(recent) }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Remove $recent",
+                                                    tint = Color.White.copy(alpha = 0.4f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -386,7 +389,52 @@ fun SearchScreen(
                         }
                     }
 
-                    // 3. Explore Suggestions Header
+                    // 3. Browse by genre (opens the genre page: library titles among TMDB's most popular)
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
+                        Text(
+                            text = "Browse by Genre",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                        )
+                    }
+                    val genreTiles = listOf(
+                        Triple(28, "Action", Color(0xFFE50914)), Triple(35, "Comedy", Color(0xFFF59E0B)),
+                        Triple(27, "Horror", Color(0xFF4C1D95)), Triple(878, "Sci-Fi", Color(0xFF0EA5E9)),
+                        Triple(10749, "Romance", Color(0xFFDB2777)), Triple(53, "Thriller", Color(0xFF334155)),
+                        Triple(16, "Animation", Color(0xFF10B981)), Triple(80, "Crime", Color(0xFF7C2D12)),
+                        Triple(12, "Adventure", Color(0xFF65A30D))
+                    )
+                    items(genreTiles.size) { i ->
+                        val (gid, gname, gcolor) = genreTiles[i]
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(gcolor, gcolor.copy(alpha = 0.55f))
+                                    )
+                                )
+                                .clickable {
+                                    navController.navigate(Screen.CategoryDetail.createRoute(gid.toString(), gname, "tmdbgenre_movie"))
+                                }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = gname,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    // 4. Explore Suggestions Header
                     if (suggestedMovies.isNotEmpty()) {
                         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
                             Text(

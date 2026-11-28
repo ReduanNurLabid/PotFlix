@@ -69,7 +69,7 @@ sealed class BottomNavItem(
         Screen.Watchlist.route,
         com.potflix.R.drawable.ic_nav_watchlist_hover,
         com.potflix.R.drawable.ic_nav_watchlist,
-        "Watchlist"
+        "My List"
     )
     object Settings : BottomNavItem(
         Screen.Settings.route,
@@ -377,20 +377,7 @@ fun TvSideNavRail(navController: NavController) {
                             Modifier
                         }
                     )
-                    .onFocusChanged { itemFocused = it.isFocused }
-                    .onKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyUp && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
-                            if (!selected) {
-                                navController.navigate(item.route) {
-                                    navController.graph.startDestinationRoute?.let { route ->
-                                        popUpTo(route) { inclusive = false }
-                                    }
-                                    launchSingleTop = true
-                                }
-                            }
-                            true
-                        } else false
-                    },
+                    .onFocusChanged { itemFocused = it.hasFocus },
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = PotFlixRed,
                     selectedTextColor = Color.White,

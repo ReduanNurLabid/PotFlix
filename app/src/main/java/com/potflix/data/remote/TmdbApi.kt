@@ -45,6 +45,25 @@ interface TmdbApi {
         @Query("page") page: Int = 1
     ): TmdbSearchResponse
 
+    /** Most popular movies in a genre (used for genre rows, matched against the library). */
+    @GET("3/discover/movie")
+    suspend fun discoverMovies(
+        @Query("with_genres") genreId: Int,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("vote_count.gte") minVotes: Int = 50,
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US"
+    ): TmdbSearchResponse
+
+    @GET("3/discover/tv")
+    suspend fun discoverTv(
+        @Query("with_genres") genreId: Int,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("vote_count.gte") minVotes: Int = 30,
+        @Query("page") page: Int = 1,
+        @Query("language") language: String = "en-US"
+    ): TmdbSearchResponse
+
     @GET("3/tv/popular")
     suspend fun getPopularTv(
         @Query("language") language: String = "en-US",

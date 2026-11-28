@@ -35,7 +35,10 @@ class CategoryDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             // Load a much larger limit for "See All", like 100 movies
-            val result = if (type == "genre_movie") {
+            val result = if (type == "tmdbgenre_movie" || type == "tmdbgenre_tv") {
+                // Genre rows: library titles among TMDB's most popular in that genre.
+                repository.getTmdbGenreTitles(if (type == "tmdbgenre_tv") "tv" else "movie", categoryId.toInt(), 100)
+            } else if (type == "genre_movie") {
                 repository.getMoviesByGenre(categoryId.toLong(), "movie", 100)
             } else if (type == "genre_tv") {
                 repository.getMoviesByGenre(categoryId.toLong(), "tv", 100)

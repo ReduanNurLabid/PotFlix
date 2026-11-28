@@ -10,6 +10,9 @@ import com.potflix.domain.model.Genre
 import com.potflix.domain.model.Season
 import com.potflix.domain.model.Episode
 import com.potflix.domain.repository.MovieRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import com.potflix.util.TitleCleaner
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -386,36 +389,90 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Keeps the TMDB results that exist in the library, in TMDB's order. A library title only
+     * counts when the TMDB id, the type (movie/TV) AND the year (±1) agree: TMDB movie and TV
+     * ids overlap, and some library titles carry a wrong TMDB id.
+     */
+    private suspend fun matchTmdbToLibrary(
+        results: List<com.potflix.data.remote.TmdbMovieDto>,
+        type: String
+    ): List<Movie> {
+        if (results.isEmpty()) return emptyList()
+        val candidates = movieDao.getAllByTmdbIds(results.map { it.id.toLong() }.distinct())
+        fun isTv(m: com.potflix.data.local.entity.MovieWithDetails): Boolean {
+            val cat = m.movie.category ?: ""
+            return cat.contains("Series", ignoreCase = true) || cat.startsWith("tvshows", ignoreCase = true)
+        }
+        val matched = mutableListOf<com.potflix.data.local.entity.MovieWithDetails>()
+        val seen = mutableSetOf<String>()
+        for (r in results) {
+            val mediaType = r.media_type ?: if (type == "tv") "tv" else "movie"
+            val tmdbYear = (r.release_date ?: r.first_air_date)?.take(4)?.toIntOrNull()
+            val hit = candidates.firstOrNull { m ->
+                m.movie.tmdbId == r.id.toLong() &&
+                    (if (mediaType == "tv") isTv(m) else !isTv(m)) &&
+                    run {
+                        val localYear = m.movie.year?.take(4)?.toIntOrNull()
+                        localYear == null || tmdbYear == null || kotlin.math.abs(localYear - tmdbYear) <= 1
+                    }
+            } ?: continue
+            if (seen.add("${hit.movie.title.lowercase()}|${hit.movie.year}")) matched += hit
+        }
+        val activeServer = serverPreferences.activeServer.value
+        return matched.map { it.toDomainModel(activeServer) }
+    }
+
+    private val genreCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Movie>>>()
+
+    /**
+     * Library titles in a TMDB genre, most popular first: TMDB's top titles of that genre
+     * (3 pages = 60) matched against the library. Cached for 6 hours per genre.
+     */
+    override suspend fun getTmdbGenreTitles(type: String, tmdbGenreId: Int, limit: Int): Result<List<Movie>> {
+        val key = "$type:$tmdbGenreId"
+        genreCache[key]?.let { (t, v) ->
+            if (System.currentTimeMillis() - t < 6 * 60 * 60 * 1000L && v.isNotEmpty()) return Result.success(v.take(limit))
+        }
+        return try {
+            val pages = if (limit > 30) 1..5 else 1..3
+            val results = kotlinx.coroutines.coroutineScope {
+                pages.map { page ->
+                    async {
+                        try {
+                            if (type == "tv") tmdbApi.discoverTv(tmdbGenreId, page = page).results
+                            else tmdbApi.discoverMovies(tmdbGenreId, page = page).results
+                        } catch (e: Exception) { emptyList() }
+                    }
+                }.awaitAll().flatten()
+            }
+            val matched = matchTmdbToLibrary(results, type)
+            genreCache[key] = System.currentTimeMillis() to matched
+            Result.success(matched.take(limit))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getTrendingSuggestions(type: String): Result<List<Movie>> {
         return try {
-            // Ask TMDB for actual world-wide popular content
-            val tmdbResponse = when(type) {
-                "tv" -> tmdbApi.getPopularTv()
-                "movie" -> tmdbApi.getPopularMovies()
-                else -> tmdbApi.getTrending() 
+            // TMDB's worldwide trending/popular list (2 pages = 40 titles, ranked).
+            val results = (1..2).flatMap { page ->
+                try {
+                    when (type) {
+                        "tv" -> tmdbApi.getPopularTv(page = page)
+                        "movie" -> tmdbApi.getPopularMovies(page = page)
+                        else -> tmdbApi.getTrending(page = page)
+                    }.results
+                } catch (e: Exception) {
+                    if (page == 1) throw e else emptyList()
+                }
             }
-            val tmdbIds = tmdbResponse.results.map { it.id.toLong() }
-            
-            if (tmdbIds.isEmpty()) {
-                return getFallbackTrending(type)
-            }
-            
-            // Check which popular items exist on our FTP server
-            val localMatches = when(type) {
-                "tv" -> movieDao.getTvSeriesByTmdbIds(tmdbIds)
-                "movie" -> movieDao.getMoviesByTmdbIds(tmdbIds)
-                else -> movieDao.getAllByTmdbIds(tmdbIds)
-            }
-            
-            // Re-sort local matches to strictly preserve TMDB's official global ranking order
-            val sortedMatches = localMatches.sortedBy { match -> tmdbIds.indexOf(match.movie.tmdbId) }
-            
-            if (sortedMatches.isNotEmpty()) {
-                val activeServer = serverPreferences.activeServer.value
-                Result.success(sortedMatches.map { it.toDomainModel(activeServer) })
-            } else {
-                getFallbackTrending(type)
-            }
+            if (results.isEmpty()) return getFallbackTrending(type)
+
+            val matched = matchTmdbToLibrary(results, type)
+
+            if (matched.isNotEmpty()) Result.success(matched) else getFallbackTrending(type)
         } catch (e: Exception) {
             android.util.Log.e("MovieRepositoryImpl", "Error getting TMDB trending, falling back", e)
             getFallbackTrending(type)
@@ -677,8 +734,26 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Library movie owning any of [urls] (as a stored video link), mapped for the active server. */
-    private suspend fun findLibraryMovie(vararg urls: String?): Movie? {
+    /** Parent folders of a link, nearest first (episode file -> season folder -> series folder). */
+    private fun parentFolders(url: String?, levels: Int = 3): List<String> {
+        if (url.isNullOrBlank()) return emptyList()
+        val out = mutableListOf<String>()
+        var cur = url.trimEnd('/')
+        repeat(levels) {
+            val cut = cur.lastIndexOf('/')
+            if (cut <= "https://x".length) return out
+            cur = cur.substring(0, cut)
+            out += "$cur/"
+        }
+        return out
+    }
+
+    /**
+     * Library title owning any of [urls] as a stored link, mapped for the active server. Series
+     * store their folder, not episode files, so parent folders of each link are tried as well.
+     */
+    private suspend fun findLibraryMovie(vararg links: String?): Movie? {
+        val urls = links.toList() + links.flatMap { parentFolders(it) }
         val activeServer = serverPreferences.activeServer.value
         for (u in urls) {
             if (u.isNullOrBlank()) continue
@@ -689,18 +764,55 @@ class MovieRepositoryImpl @Inject constructor(
                 if (hit != null) return hit.toDomainModel(activeServer)
             }
         }
+        // Last resort: folders get renamed on the server ("…720p" -> "… 1080p", "2020– " -> "2020–2023"),
+        // so match the title parsed from the folder names instead of the exact link.
+        for (folder in links.flatMap { parentFolders(it) }) {
+            val raw = folder.trimEnd('/').substringAfterLast('/')
+            val name = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { raw }
+            val parsed = PotFlixScraper.parseMovieName(name, folder, true)
+            if (parsed.type != "tv" && parsed.year == null) continue // "Season 1", letter buckets, …
+            val title = parsed.title?.takeIf { it.isNotBlank() } ?: continue
+            val key = normalizeTitle(title)
+            val hit = try { movieDao.searchMovies(title) } catch (e: Exception) { emptyList() }
+                .firstOrNull { m ->
+                    normalizeTitle(m.movie.title) == key &&
+                        (parsed.type != "tv" || (m.movie.category ?: "").let { it.contains("Series", true) || it.startsWith("tvshows", true) }) &&
+                        (parsed.year == null || m.movie.year?.take(4) == parsed.year.toString())
+                }
+            if (hit != null) return hit.toDomainModel(activeServer)
+        }
         return null
     }
 
     private fun cleanTitleFromUrl(url: String): String {
         val raw = url.trimEnd('/').substringAfterLast('/')
         val decoded = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { raw }
-        val parsed = PotFlixScraper.parseMovieName(decoded, url, false)
-        return parsed.title?.takeIf { it.isNotBlank() } ?: decoded
+        return cleanReleaseName(decoded)
     }
 
+    /**
+     * "Ted.Lasso.S01E01.Pilot.720p.WEBRip…" -> "Ted Lasso", "She.S01-S02.1080p…" -> "She",
+     * "Jurassic World 2025" -> "Jurassic World", "Inception (2010) 1080p" -> "Inception".
+     */
+    private fun cleanReleaseName(name: String): String {
+        val noExt = name.replace(Regex("""\.(mkv|mp4|avi|webm|ts|m4v)$""", RegexOption.IGNORE_CASE), "")
+        val cut = Regex("""^(.+?)[ ._\-(\[]+(?:S\d{1,2}(?:E\d{1,3}|[ ._-]?S?\d{0,2})|(?:19|20)\d{2}\b|\d{3,4}p\b)""", RegexOption.IGNORE_CASE)
+            .find(noExt)?.groupValues?.get(1) ?: noExt
+        val spaced = cut.replace(Regex("[._]+"), " ").replace(Regex("""\s+"""), " ").trim()
+        return TitleCleaner.clean(spaced).ifBlank { noExt }
+    }
+
+    /** One TMDB lookup for a history entry that has no poster (e.g. a title not in this library). */
+    private suspend fun tmdbLookupForHistory(title: String, isTv: Boolean): Pair<String, String?>? = try {
+        val r = searchTmdb(title, if (isTv) "tv" else "movie").getOrNull()?.firstOrNull()
+        r?.let { (it.title ?: it.name ?: title) to it.poster_path?.let { p -> "https://image.tmdb.org/t/p/w500$p" } }
+    } catch (e: Exception) { null }
+
     private fun looksBroken(m: Movie) = m.poster.isNullOrBlank() || m.title.contains('%') ||
-        Regex("\\.(mkv|mp4|avi|webm|ts)$", RegexOption.IGNORE_CASE).containsMatchIn(m.title)
+        Regex("\\.(mkv|mp4|avi|webm|ts)$", RegexOption.IGNORE_CASE).containsMatchIn(m.title) ||
+        // raw release/episode file names: "Ted.Lasso.S01E01.Pilot.720p…"
+        Regex("\\bS\\d{1,2}E\\d{1,3}\\b", RegexOption.IGNORE_CASE).containsMatchIn(m.title) ||
+        (!m.title.contains(' ') && m.title.count { it == '.' } >= 2)
 
     override suspend fun mergeCloudHistory(cloud: List<Movie>): Int {
         val current = _watchHistory.value
@@ -729,9 +841,19 @@ class MovieRepositoryImpl @Inject constructor(
                     lastPlayedStreamUrl = entry.lastPlayedStreamUrl,
                     isWatched = entry.isWatched
                 )
-            } else if (entry.title.contains('%') || entry.title.contains('.')) {
-                entry.copy(title = cleanTitleFromUrl(entry.url))
-            } else entry
+            } else {
+                // Not in this library (e.g. saved while on the other server): tidy the title and,
+                // if there's no poster, fetch one from TMDB.
+                val episodeLike = Regex("""S\d{1,2}""", RegexOption.IGNORE_CASE).containsMatchIn(entry.title) ||
+                    entry.lastPlayedStreamUrl?.let { Regex("""S\d{1,2}E\d{1,3}""", RegexOption.IGNORE_CASE).containsMatchIn(it) } == true
+                val cleanTitle = cleanReleaseName(entry.title)
+                val tmdb = if (entry.poster.isNullOrBlank()) tmdbLookupForHistory(cleanTitle, episodeLike) else null
+                entry.copy(
+                    title = tmdb?.first ?: cleanTitle,
+                    poster = entry.poster?.takeIf { it.isNotBlank() } ?: tmdb?.second,
+                    type = if (episodeLike) "tv" else entry.type
+                )
+            }
         }
 
         // Merge duplicates (same movie saved under two URLs): keep the most recent position,

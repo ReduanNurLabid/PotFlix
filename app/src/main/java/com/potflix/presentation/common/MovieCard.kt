@@ -58,13 +58,9 @@ fun MovieCard(
                 if (isFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(10.dp))
                 else Modifier
             )
-            .onFocusChanged { isFocused = it.isFocused }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
-                    onClick()
-                    true
-                } else false
-            }
+            // focus watched via hasFocus: the focus target is the clickable below.
+            // (No extra OK-key handler: clickable already handles OK/Enter; a second one opened Detail twice.)
+            .onFocusChanged { isFocused = it.hasFocus }
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(

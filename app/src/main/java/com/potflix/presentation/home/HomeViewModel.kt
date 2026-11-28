@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import com.potflix.data.repository.WatchlistRepository
 import com.potflix.data.local.entity.LocalMovieEntity
@@ -91,6 +93,19 @@ class HomeViewModel @Inject constructor(
     
     private val _isHeroInWatchlist = MutableStateFlow(false)
     val isHeroInWatchlist = _isHeroInWatchlist.asStateFlow()
+
+    /** Watchlist URLs, so every slide of the trending slideshow shows its own My List state. */
+    val watchlistUrls = watchlistRepository.getWatchlist()
+        .map { list -> list.map { it.url }.toSet() }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptySet())
+
+    fun toggleWatchlist(movie: com.potflix.domain.model.Movie) {
+        viewModelScope.launch {
+            val entity = movie.toLocalMovieEntity()
+            if (movie.url in watchlistUrls.value) watchlistRepository.removeFromWatchlist(entity)
+            else watchlistRepository.addToWatchlist(entity)
+        }
+    }
     
     val isSyncing = MutableStateFlow(false)
     val syncProgress = MutableStateFlow("Syncing Database...")

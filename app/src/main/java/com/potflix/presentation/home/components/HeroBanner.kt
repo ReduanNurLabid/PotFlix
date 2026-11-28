@@ -12,7 +12,21 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import com.potflix.presentation.common.focusRing
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateContentSize
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,12 +47,19 @@ fun HeroBanner(
     onInfoClick: () -> Unit,
     onMyListClick: () -> Unit = {},
     isMyList: Boolean = false,
+    rank: Int = 1,
+    playFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
+    // Landscape phones and TVs: keep the hero within the screen so its buttons stay visible and
+    // reachable with a D-pad (a fixed 520dp pushed them below the edge on TV).
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val heroHeight = if (config.screenWidthDp > config.screenHeightDp)
+        (config.screenHeightDp * 0.72f).dp.coerceIn(300.dp, 520.dp) else 520.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(520.dp)
+            .height(heroHeight)
     ) {
         // Backdrop Image
         AsyncImage(
@@ -99,7 +120,7 @@ fun HeroBanner(
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = "TRENDING #1",
+                    text = "TRENDING #$rank",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
@@ -200,7 +221,8 @@ fun HeroBanner(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .focusRing(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onMyListClick() }
                         .padding(8.dp)
                 ) {
@@ -217,6 +239,9 @@ fun HeroBanner(
                 // Play Button (Primary CTA)
                 Button(
                     onClick = onPlayClick,
+                    modifier = Modifier
+                        .then(if (playFocusRequester != null) Modifier.focusRequester(playFocusRequester) else Modifier)
+                        .focusRing(RoundedCornerShape(8.dp), color = Color(0xFFE50914), width = 3.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White),
                     shape = RoundedCornerShape(6.dp),
                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp)
@@ -240,7 +265,8 @@ fun HeroBanner(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .focusRing(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onInfoClick() }
                         .padding(8.dp)
                 ) {
@@ -252,6 +278,83 @@ fun HeroBanner(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text("Info", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Trending slideshow: swipe between the top trending titles, auto-advances every 6 seconds
+ * (paused while the user is swiping), with page dots. Each slide is a [HeroBanner].
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HeroCarousel(
+    movies: List<Movie>,
+    onOpen: (Movie) -> Unit,
+    onMyListClick: (Movie) -> Unit,
+    isInMyList: (Movie) -> Boolean,
+    playFocusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    modifier: Modifier = Modifier
+) {
+    val items = movies.take(10)
+    if (items.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { items.size })
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    // TV remote: while a slide button has focus, don't auto-advance (moving the slide would
+    // remove the focused button and the remote would seem to stop working).
+    var hasFocusInside by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isTv = remember { com.potflix.util.TvUtils.isTelevision(context) }
+    val playFocus = playFocusRequester ?: remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(isTv) {
+        if (isTv) {
+            delay(300)
+            try { playFocus.requestFocus() } catch (_: IllegalStateException) {}
+        }
+    }
+
+    LaunchedEffect(pagerState, items.size, isDragged, hasFocusInside) {
+        if (items.size <= 1 || isDragged || hasFocusInside) return@LaunchedEffect
+        while (true) {
+            delay(6_000)
+            pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth().onFocusChanged { hasFocusInside = it.hasFocus }) {
+        HorizontalPager(state = pagerState, key = { items[it].url }) { page ->
+            val movie = items[page]
+            HeroBanner(
+                movie = movie,
+                rank = page + 1,
+                playFocusRequester = if (page == pagerState.currentPage) playFocus else null,
+                onPlayClick = { onOpen(movie) },
+                onInfoClick = { onOpen(movie) },
+                onMyListClick = { onMyListClick(movie) },
+                isMyList = isInMyList(movie)
+            )
+        }
+
+        if (items.size > 1) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.indices.forEach { i ->
+                    val selected = i == pagerState.currentPage
+                    Box(
+                        modifier = Modifier
+                            .animateContentSize()
+                            .height(6.dp)
+                            .width(if (selected) 18.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) Color(0xFFE50914) else Color.White.copy(alpha = 0.35f))
+                    )
                 }
             }
         }

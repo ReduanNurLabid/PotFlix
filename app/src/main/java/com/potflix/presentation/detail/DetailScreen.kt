@@ -378,7 +378,7 @@ fun DetailScreen(
                                     navController.navigate(Screen.Player.createRoute(movieUrl, streamUrl, movieDownload.title))
                                 }
                             } else {
-                                navController.navigate(Screen.Watchlist.route)
+                                com.potflix.presentation.watchlist.LibraryNav.requestedTab = com.potflix.presentation.watchlist.LibraryNav.TAB_DOWNLOADS; navController.navigate(Screen.Watchlist.route)
                             }
                         }
                     }
@@ -915,7 +915,7 @@ fun DetailScreen(
                                                     poster = episode.stillPath ?: movie?.poster
                                                 )
                                             } else {
-                                                navController.navigate(Screen.Watchlist.route)
+                                                com.potflix.presentation.watchlist.LibraryNav.requestedTab = com.potflix.presentation.watchlist.LibraryNav.TAB_DOWNLOADS; navController.navigate(Screen.Watchlist.route)
                                             }
                                         }
                                     }
@@ -1343,12 +1343,8 @@ fun TmdbCorrectionDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = PotFlixRed,
-                                strokeWidth = 2.5.dp
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            com.potflix.presentation.common.SpinningLogo(size = 32.dp)
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 "Searching TMDB...",
                                 fontSize = 13.sp,

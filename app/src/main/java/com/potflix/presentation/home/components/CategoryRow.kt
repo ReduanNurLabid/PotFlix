@@ -1,5 +1,6 @@
 package com.potflix.presentation.home.components
 
+import com.potflix.presentation.common.focusRing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -39,6 +40,7 @@ fun CategoryRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
+                .focusRing(androidx.compose.foundation.shape.RoundedCornerShape(10.dp), focusedScale = 1.02f)
                 .clickable(enabled = onSeeAllClick != null) { onSeeAllClick?.invoke() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

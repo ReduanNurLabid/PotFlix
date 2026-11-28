@@ -16,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.potflix.presentation.common.focusRing
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,6 +51,8 @@ fun MoviesScreen(
     val trendingMovies by viewModel.trendingMovies.collectAsState()
     val categoryMovies by viewModel.categoryMovies.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    // D-pad: "down" from the header search button goes to the hero's Play button
+    val heroPlayFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val isHeroInWatchlist by viewModel.isHeroInWatchlist.collectAsState()
 
     val pullToRefreshState = rememberPullToRefreshState()
@@ -84,19 +88,13 @@ fun MoviesScreen(
                     // Hero Banner
                 if (trendingMovies.isNotEmpty()) {
                     item {
-                        val heroMovie = trendingMovies.first()
-                        HeroBanner(
-                            movie = heroMovie,
-                            onPlayClick = {
-                                navController.navigate(Screen.Detail.createRoute(heroMovie))
-                            },
-                            onInfoClick = {
-                                navController.navigate(Screen.Detail.createRoute(heroMovie))
-                            },
-                            onMyListClick = {
-                                viewModel.toggleHeroWatchlist()
-                            },
-                            isMyList = isHeroInWatchlist
+                        val watchlistUrls by viewModel.watchlistUrls.collectAsState()
+                        com.potflix.presentation.home.components.HeroCarousel(
+                            movies = trendingMovies,
+                            playFocusRequester = heroPlayFocus,
+                            onOpen = { movie -> navController.navigate(Screen.Detail.createRoute(movie)) },
+                            onMyListClick = { movie -> viewModel.toggleWatchlist(movie) },
+                            isInMyList = { movie -> movie.url in watchlistUrls }
                         )
                     }
                 }
@@ -129,7 +127,8 @@ fun MoviesScreen(
                                 navController.navigate(Screen.Detail.createRoute(movie))
                             },
                             onSeeAllClick = {
-                                navController.navigate(Screen.CategoryDetail.createRoute(category.id, category.name, "category_movie"))
+                                if (category.id.startsWith("tmdbgenre:")) navController.navigate(Screen.CategoryDetail.createRoute(category.id.removePrefix("tmdbgenre:"), category.name, "tmdbgenre_movie"))
+                                else navController.navigate(Screen.CategoryDetail.createRoute(category.id, category.name, "category_movie"))
                             }
                         )
                     }
@@ -190,7 +189,12 @@ fun MoviesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(onClick = { navController.navigate(Screen.Search.route) }) {
+                    IconButton(
+                        onClick = { navController.navigate(Screen.Search.route) },
+                        modifier = Modifier
+                            .focusProperties { if (trendingMovies.isNotEmpty()) down = heroPlayFocus }
+                            .focusRing()
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",

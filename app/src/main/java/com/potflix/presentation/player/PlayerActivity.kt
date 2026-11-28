@@ -30,6 +30,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.mutableIntStateOf
+import com.potflix.presentation.common.focusRing
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -446,10 +449,15 @@ fun VlcVideoPlayer(
         }
     }
 
-    // Auto-hide controls after 2.5 seconds of inactivity
-    LaunchedEffect(isControlsVisible, isPlaying, isBuffering, isDraggingTimeline, isScreenLocked) {
+    // Bumped on every remote/keyboard key press, so the controls don't vanish while the user is
+    // moving between buttons with the D-pad.
+    var keyInteraction by remember { mutableIntStateOf(0) }
+    val isTvDevice = remember { com.potflix.util.TvUtils.isTelevision(context) }
+
+    // Auto-hide controls after inactivity (longer on TV, where reaching a button takes a few presses)
+    LaunchedEffect(isControlsVisible, isPlaying, isBuffering, isDraggingTimeline, isScreenLocked, keyInteraction) {
         if (isControlsVisible && isPlaying && !isBuffering && !isPipMode && !isDraggingTimeline && !isScreenLocked) {
-            delay(2500L)
+            delay(if (isTvDevice) 5000L else 2500L)
             isControlsVisible = false
         }
     }
@@ -475,9 +483,30 @@ fun VlcVideoPlayer(
     }
 
     val playerFocusRequester = remember { FocusRequester() }
-    
+    val playButtonFocusRequester = remember { FocusRequester() }
+    val rewindFocusRequester = remember { FocusRequester() }
+
     LaunchedEffect(Unit) {
         playerFocusRequester.requestFocus()
+    }
+
+    // D-pad focus: when the controls show, put focus on Play/Pause so the arrows move between the
+    // buttons; when they hide, give focus back to the player so arrows seek again.
+    LaunchedEffect(isControlsVisible, isScreenLocked, isBuffering) {
+        delay(50)
+        if (!isControlsVisible || isScreenLocked) {
+            try { playerFocusRequester.requestFocus() } catch (_: IllegalStateException) {}
+            return@LaunchedEffect
+        }
+        // Play/Pause is replaced by a spinner while buffering: use the rewind button meanwhile.
+        val target = if (isBuffering) rewindFocusRequester else playButtonFocusRequester
+        try {
+            target.requestFocus()
+        } catch (e: IllegalStateException) {
+            try { rewindFocusRequester.requestFocus() } catch (_: IllegalStateException) {
+                try { playerFocusRequester.requestFocus() } catch (_: IllegalStateException) {}
+            }
+        }
     }
 
     var vlcLayoutRef by remember { mutableStateOf<VLCVideoLayout?>(null) }
@@ -517,14 +546,27 @@ fun VlcVideoPlayer(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) keyInteraction++
+                false // observe only
+            }
             .focusRequester(playerFocusRequester)
             .focusable()
             .onKeyEvent { event ->
+                // While the controls are visible, arrows and OK belong to the focused button
+                // (subtitles, audio, episodes, lock…); consuming them here made those buttons
+                // unreachable with a TV remote.
+                val navKey = event.key == Key.DirectionCenter || event.key == Key.Enter ||
+                    event.key == Key.DirectionLeft || event.key == Key.DirectionRight ||
+                    event.key == Key.DirectionUp || event.key == Key.DirectionDown
+                if (navKey && isControlsVisible && !isScreenLocked) return@onKeyEvent false
+
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
                         Key.DirectionCenter,
                         Key.Enter -> {
                             if (isPlaying) mediaPlayer.pause() else mediaPlayer.play()
+                            isControlsVisible = true
                             true
                         }
                         Key.DirectionLeft -> {
@@ -537,12 +579,8 @@ fun VlcVideoPlayer(
                             isControlsVisible = true
                             true
                         }
-                        Key.DirectionUp -> {
+                        Key.DirectionUp, Key.DirectionDown -> {
                             isControlsVisible = true
-                            true
-                        }
-                        Key.DirectionDown -> {
-                            isControlsVisible = false
                             true
                         }
                         Key.MediaPlayPause -> {
@@ -894,11 +932,7 @@ fun VlcVideoPlayer(
                     .background(Color.Black.copy(alpha = 0.6f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(46.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    strokeWidth = 3.5.dp
-                )
+                com.potflix.presentation.common.SpinningLogo(size = 40.dp, glow = false)
             }
         }
 
@@ -964,7 +998,7 @@ fun VlcVideoPlayer(
                 ) {
                     IconButton(
                         onClick = { (context as? ComponentActivity)?.finish() },
-                        modifier = Modifier
+                        modifier = Modifier.focusRing()
                             .size(48.dp)
                             .background(Color.White.copy(alpha = 0.12f), CircleShape)
                     ) {
@@ -1186,7 +1220,7 @@ fun VlcVideoPlayer(
                                     isControlsVisible = false
                                     isUnlockPromptVisible = true
                                 },
-                                modifier = Modifier
+                                modifier = Modifier.focusRing()
                                     .size(48.dp)
                                     .background(Color.White.copy(alpha = 0.12f), CircleShape)
                             ) {
@@ -1208,7 +1242,7 @@ fun VlcVideoPlayer(
                                         ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                                     }
                                 },
-                                modifier = Modifier
+                                modifier = Modifier.focusRing()
                                     .size(48.dp)
                                     .background(
                                         if (isRotationLocked) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
@@ -1233,7 +1267,8 @@ fun VlcVideoPlayer(
                             // Skip 10s Backward
                             IconButton(
                                 onClick = { mediaPlayer.time = (mediaPlayer.time - 10000).coerceAtLeast(0) },
-                                modifier = Modifier
+                                modifier = Modifier.focusRing()
+                                    .focusRequester(rewindFocusRequester)
                                     .size(52.dp)
                                     .background(Color.White.copy(alpha = 0.14f), CircleShape)
                             ) {
@@ -1264,7 +1299,8 @@ fun VlcVideoPlayer(
                                     onClick = {
                                         if (isPlaying) mediaPlayer.pause() else mediaPlayer.play()
                                     },
-                                    modifier = Modifier
+                                    modifier = Modifier.focusRing()
+                                        .focusRequester(playButtonFocusRequester)
                                         .size(64.dp)
                                         .background(MaterialTheme.colorScheme.primary, CircleShape)
                                 ) {
@@ -1280,7 +1316,7 @@ fun VlcVideoPlayer(
                             // Skip 10s Forward
                             IconButton(
                                 onClick = { mediaPlayer.time = (mediaPlayer.time + 10000).coerceAtMost(mediaPlayer.length) },
-                                modifier = Modifier
+                                modifier = Modifier.focusRing()
                                     .size(52.dp)
                                     .background(Color.White.copy(alpha = 0.14f), CircleShape)
                             ) {
@@ -1306,7 +1342,7 @@ fun VlcVideoPlayer(
                                         selectedSpuTrack = mediaPlayer.spuTrack
                                         showSpuMenu = true
                                     },
-                                    modifier = Modifier
+                                    modifier = Modifier.focusRing()
                                         .size(48.dp)
                                         .background(
                                             if (showSpuMenu || selectedSpuTrack != -1) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
@@ -1378,7 +1414,7 @@ fun VlcVideoPlayer(
                                             selectedAudioTrack = mediaPlayer.audioTrack
                                             showAudioMenu = true
                                         },
-                                        modifier = Modifier
+                                        modifier = Modifier.focusRing()
                                             .size(48.dp)
                                             .background(
                                                 if (showAudioMenu) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
@@ -1425,7 +1461,7 @@ fun VlcVideoPlayer(
                                         showEpisodesPanel = !showEpisodesPanel
                                         isControlsVisible = false
                                     },
-                                    modifier = Modifier
+                                    modifier = Modifier.focusRing()
                                         .size(48.dp)
                                         .background(
                                             if (showEpisodesPanel) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
@@ -1604,7 +1640,7 @@ fun VlcVideoPlayer(
                         Text("Episodes", color = Color.White, style = MaterialTheme.typography.titleLarge)
                         IconButton(
                             onClick = { showEpisodesPanel = false },
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.focusRing().size(48.dp)
                         ) {
                             Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(24.dp))
                         }
