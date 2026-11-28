@@ -137,9 +137,17 @@
       flex: none; width: 210px; scroll-snap-align: center; border-radius: 30px; padding: 8px;
       background: #111; box-shadow: var(--shadow);
     }
-    .phone img { border-radius: 23px; width: 100%; aspect-ratio: 9 / 19.5; object-fit: cover; background: #222; }
+    .phone img { border-radius: 23px; width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; object-position: top; background: #222; }
     .phone figcaption { color: #ddd; text-align: center; font-size: 13px; padding: 8px 0 4px; }
-    @media (min-width: 760px) { .shots { justify-content: center; } }
+    .swipe-hint { text-align: center; color: var(--ink-3); font-size: 13px; margin-top: -4px; }
+    @media (min-width: 760px) { .shots { justify-content: center; } .swipe-hint { display: none; } }
+    @media (min-width: 760px) and (max-width: 979px) { .phone { width: 170px; } }
+    .wide-shots { display: grid; gap: 16px; margin-top: 22px; }
+    @media (min-width: 860px) { .wide-shots { grid-template-columns: 1fr 1fr; } }
+    .wide { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+    .wide img { width: 100%; height: auto; background: #111; }
+    .wide figcaption { padding: 12px 16px; font-size: 14.5px; color: var(--ink-2); }
+    .wide figcaption b { color: var(--ink); }
 
     /* ---------- Feature grid ---------- */
     .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
@@ -301,14 +309,30 @@
       </div>
     </div>
 
-    <!-- ===== Screenshots (shown only when images exist in docs/screenshots/) ===== -->
-    <section class="alt" id="screens" hidden>
+    <!-- ===== Screenshots ===== -->
+    <section class="alt" id="screens">
       <div class="wrap">
         <div class="sec-head">
-          <div class="eyebrow">Screenshots</div>
+          <div class="eyebrow en">Screenshots</div>
           <h2>দেখতে কেমন?</h2>
+          <p>Netflix-এর মতো সাজানো, কিন্তু আপনার BDIX server থেকে চলে।</p>
         </div>
-        <div class="shots" id="shots"></div>
+        <div class="shots" aria-label="App screenshots">
+          <figure class="phone"><img src="screenshots/home.webp" width="813" height="1806" loading="lazy" alt="PotFlix Home screen with trending and Continue Watching" /><figcaption>Home</figcaption></figure>
+          <figure class="phone"><img src="screenshots/series.webp" width="778" height="1729" loading="lazy" alt="TV Series screen with trending shows" /><figcaption>TV Series</figcaption></figure>
+          <figure class="phone"><img src="screenshots/details.webp" width="899" height="2000" loading="lazy" alt="Movie details with Play, Download, Watch Trailer and Fix TMDB" /><figcaption>Details ও Fix TMDB</figcaption></figure>
+          <figure class="phone"><img src="screenshots/search.webp" width="831" height="1847" loading="lazy" alt="Search with filters and popular titles" /><figcaption>Search</figcaption></figure>
+        </div>
+        <p class="swipe-hint">← পাশে swipe করুন →</p>
+
+        <div class="wide-shots">
+          <figure class="wide"><img src="screenshots/player-android.webp" width="1400" height="630" loading="lazy" alt="Android player with subtitles, audio track and episode controls" /><figcaption><b>Android Player</b> · Subtitle, audio track, পরের episode, lock, আর gesture control</figcaption></figure>
+          <figure class="wide"><img src="screenshots/player-desktop.webp" width="1400" height="752" loading="lazy" alt="Windows desktop player" /><figcaption><b>Windows / Linux Desktop</b> · বড় screen-এ দেখুন, চাইলে VLC-তে খুলুন</figcaption></figure>
+          <!-- Optional desktop shots: each hides itself until its file exists in docs/screenshots/ -->
+          <figure class="wide"><img src="screenshots/desktop-home.webp" loading="lazy" alt="PotFlix desktop Home with Continue Watching" onerror="this.closest('figure').remove()" /><figcaption><b>Desktop Home</b> · Featured, Continue Watching আর কতটুকু বাকি, সব এক নজরে</figcaption></figure>
+          <figure class="wide"><img src="screenshots/desktop-details.webp" loading="lazy" alt="Series details with seasons, cast and resume" onerror="this.closest('figure').remove()" /><figcaption><b>Series Details</b> · Season, cast, আর যেখানে থেমেছিলেন সেখান থেকে Resume</figcaption></figure>
+          <figure class="wide"><img src="screenshots/desktop-player.webp" loading="lazy" alt="Desktop player with episode list" onerror="this.closest('figure').remove()" /><figcaption><b>Episode Panel</b> · দেখতে দেখতেই পরের episode বেছে নিন</figcaption></figure>
+        </div>
       </div>
     </section>
 
@@ -576,34 +600,6 @@
       if (/iPhone|iPad|iPod/i.test(ua)) msg = '📱 আপনি iPhone/iPad ব্যবহার করছেন। PotFlix এখনো শুধু Android আর কম্পিউটারের জন্য।';
       else if (!/Android/i.test(ua) && /Windows|Macintosh|Linux/i.test(ua)) msg = '💻 কম্পিউটার থেকে দেখছেন? ফোনে এই page খুলে Download করুন, অথবা নিচে Windows/Linux version নিন।';
       if (msg) { note.textContent = msg; note.style.display = 'block'; }
-    })();
-
-    // ---------- Screenshots: put PNG/JPG files in docs/screenshots/ named 1..8 ----------
-    (function loadShots() {
-      const names = ['১. Home', '২. Movie details', '৩. Series', '৪. Player', '৫. Search', '৬. Settings', '৭', '৮'];
-      const box = document.getElementById('shots');
-      let shown = 0;
-      names.forEach((cap, i) => {
-        const fig = document.createElement('figure');
-        fig.className = 'phone';
-        fig.hidden = true;
-        const img = new Image();
-        img.loading = 'lazy';
-        img.alt = 'PotFlix screenshot ' + (i + 1);
-        const exts = ['png', 'jpg', 'webp'];
-        let e = 0;
-        img.onerror = () => { if (++e < exts.length) img.src = `screenshots/${i + 1}.${exts[e]}`; else fig.remove(); };
-        img.onload = () => {
-          fig.hidden = false;
-          if (++shown === 1) document.getElementById('screens').hidden = false;
-        };
-        img.src = `screenshots/${i + 1}.${exts[0]}`;
-        fig.appendChild(img);
-        const fc = document.createElement('figcaption');
-        fc.textContent = cap.replace(/^[০-৯]+\.\s*/, '') || '';
-        if (fc.textContent.length > 1) fig.appendChild(fc);
-        box.appendChild(fig);
-      });
     })();
 
     // ---------- Nagordola check: only a real API answer counts ----------
