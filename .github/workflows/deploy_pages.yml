@@ -36,6 +36,10 @@ jobs:
         with:
           path: 'docs/'
 
+      - name: Wait for artifact to be indexed
+        # GitHub's artifact listing can lag right after upload ("No artifacts named github-pages").
+        run: sleep 60
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
