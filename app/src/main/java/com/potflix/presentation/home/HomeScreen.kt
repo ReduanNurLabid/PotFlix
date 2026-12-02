@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,9 @@ fun HomeScreen(
     val heroPlayFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val isSyncing by viewModel.isSyncing.collectAsState()
     val syncProgress by viewModel.syncProgress.collectAsState()
+    val syncTitle by viewModel.syncTitle.collectAsState()
+    val syncPercent by viewModel.syncPercent.collectAsState()
+    val syncDoneMessage by viewModel.syncDoneMessage.collectAsState()
     val isHeroInWatchlist by viewModel.isHeroInWatchlist.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
     val watchHistory by viewModel.watchHistory.collectAsState(initial = emptyList())
@@ -309,26 +313,17 @@ fun HomeScreen(
 
 
             
-            if (isSyncing) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = syncProgress,
-                        color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 12.sp
-                    )
-                }
-            }
         }
+
+        // Library sync status: a compact card floating above the bottom navigation
+        SyncStatusBanner(
+            visible = isSyncing,
+            title = syncTitle,
+            message = syncProgress,
+            percent = syncPercent,
+            doneMessage = syncDoneMessage,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
         if (pullToRefreshState.verticalOffset > 0f || pullToRefreshState.isRefreshing) {
             PullToRefreshContainer(
@@ -371,5 +366,104 @@ fun HomeScreen(
             },
             containerColor = Color(0xFF1E1E24)
         )
+    }
+}
+
+/**
+ * Library sync status, floating just above the bottom navigation: what is being updated, a
+ * plain-language step, and progress. Shows "done" for a few seconds, then slides away.
+ */
+@Composable
+private fun SyncStatusBanner(
+    visible: Boolean,
+    title: String,
+    message: String,
+    percent: Float?,
+    doneMessage: String?,
+    modifier: Modifier = Modifier
+) {
+    val show = visible || doneMessage != null
+    androidx.compose.animation.AnimatedVisibility(
+        visible = show,
+        enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+        modifier = modifier
+    ) {
+        val done = !visible && doneMessage != null
+        Surface(
+            color = Color(0xFF1C1C22),
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 12.dp,
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .fillMaxWidth()
+        ) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    if (done) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2ECC71),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.5.dp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (done) doneMessage!! else title,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        if (!done) {
+                            Text(
+                                text = message.ifBlank { "Working in the background — you can keep browsing" },
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (!done && percent != null) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "${percent.toInt()}%",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 13.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                        )
+                    }
+                }
+                if (!done) {
+                    if (percent != null) {
+                        LinearProgressIndicator(
+                            progress = { (percent / 100f).coerceIn(0f, 1f) },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = Color.White.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth().height(3.dp)
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = Color.White.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth().height(3.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

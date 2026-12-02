@@ -109,6 +109,24 @@ class HomeViewModel @Inject constructor(
     
     val isSyncing = MutableStateFlow(false)
     val syncProgress = MutableStateFlow("Syncing Database...")
+    /** Banner title, 0-100 progress (null = unknown), and a short "done" message afterwards. */
+    val syncTitle = MutableStateFlow("Updating your library")
+    val syncPercent = MutableStateFlow<Float?>(null)
+    val syncDoneMessage = MutableStateFlow<String?>(null)
+    private var manualRunning = false
+    private var circleRunning = false
+
+    private fun publishSyncState() {
+        isSyncing.value = manualRunning || circleRunning
+    }
+
+    private fun flashSyncDone(message: String) {
+        syncDoneMessage.value = message
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(4000)
+            if (syncDoneMessage.value == message) syncDoneMessage.value = null
+        }
+    }
     private var reloadedForQuickStart = false
     private var reloadedAfterCircle = false
 
@@ -165,9 +183,22 @@ class HomeViewModel @Inject constructor(
         androidx.work.WorkManager.getInstance(application)
             .getWorkInfosForUniqueWorkLiveData("CircleSync")
             .observeForever { infos ->
-                if (infos?.firstOrNull()?.state == androidx.work.WorkInfo.State.SUCCEEDED && !reloadedAfterCircle) {
+                val info = infos?.firstOrNull() ?: return@observeForever
+                // Only show the banner when it's really importing (a skipped run reports nothing)
+                val msg = info.progress.getString("progress_msg")
+                val running = info.state == androidx.work.WorkInfo.State.RUNNING && msg != null
+                if (running) {
+                    syncTitle.value = "Adding Circle FTP titles"
+                    syncProgress.value = msg!!
+                    syncPercent.value = info.progress.getFloat("progress_pct", -1f).takeIf { it >= 0f }
+                }
+                val wasRunning = circleRunning
+                circleRunning = running
+                publishSyncState()
+                if (info.state == androidx.work.WorkInfo.State.SUCCEEDED && !reloadedAfterCircle) {
                     reloadedAfterCircle = true
                     loadHomeData()
+                    if (wasRunning) flashSyncDone("Circle FTP titles added to your library")
                 }
             }
 
@@ -180,11 +211,17 @@ class HomeViewModel @Inject constructor(
                 val currentlySyncing = workInfo.state == androidx.work.WorkInfo.State.RUNNING || 
                                        workInfo.state == androidx.work.WorkInfo.State.ENQUEUED
                                        
-                val wasSyncing = isSyncing.value
-                isSyncing.value = currentlySyncing
+                val wasSyncing = manualRunning
+                manualRunning = currentlySyncing
+                if (currentlySyncing) {
+                    syncTitle.value = "Updating your library"
+                    if (workInfo.state == androidx.work.WorkInfo.State.ENQUEUED) syncProgress.value = "Starting…"
+                }
+                publishSyncState()
 
                 if (workInfo.state == androidx.work.WorkInfo.State.RUNNING) {
                     workInfo.progress.getString("progress_msg")?.let { syncProgress.value = it }
+                    syncPercent.value = workInfo.progress.getFloat("progress_pct", -1f).takeIf { it >= 0f }
                     // Background import: show the quick-start titles as soon as they exist.
                     val quickReady = workInfo.progress.getBoolean(com.potflix.worker.SyncWorker.KEY_QUICK_READY, false)
                     if (quickReady && !reloadedForQuickStart) {
@@ -195,6 +232,7 @@ class HomeViewModel @Inject constructor(
 
                 if (wasSyncing && !currentlySyncing) {
                     // Sync just finished, reload data
+                    flashSyncDone(if (workInfo.state == androidx.work.WorkInfo.State.FAILED) "Library update failed. Try Sync in Settings." else "Library is up to date")
                     loadHomeData()
                     viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { repository.repairWatchHistory() }
                 }

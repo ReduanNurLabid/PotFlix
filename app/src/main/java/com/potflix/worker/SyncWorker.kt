@@ -126,18 +126,68 @@ class SyncWorker @AssistedInject constructor(
         // remembered so the next run continues where this one was cut off.
         var cycleStart = prefs.getLong("cycle", 0L)
         if (now - cycleStart > cycleMs) { cycleStart = now; prefs.edit().putLong("cycle", now).apply() }
+        // Index the library once (title+year for movies, title+category for series) and the links
+        // already stored, so importing is pure inserts instead of a lookup per title.
+        val norm = { s: String -> s.lowercase().replace(Regex("[^a-z0-9]"), "") }
+        val movieIds = HashMap<String, Long>()
+        val seriesIds = HashMap<String, Long>()
+        for (k in movieDao.getMovieKeys()) {
+            movieIds.putIfAbsent(norm(k.title) + "|" + (k.year ?: ""), k.id)
+            seriesIds.putIfAbsent(norm(k.title) + "|" + (k.category ?: ""), k.id)
+        }
+        val knownLinks = movieDao.getAllVideoLinks().mapNotNull { it.url }.toHashSet()
+
+        val cats = com.potflix.data.remote.CircleApi.CATEGORIES
         var total = 0
-        for ((index, cat) in com.potflix.data.remote.CircleApi.CATEGORIES.withIndex()) {
+        var added = 0
+        for ((index, cat) in cats.withIndex()) {
             val (circleId, category, isTv) = cat
             if (prefs.getLong("cat_$circleId", 0L) >= cycleStart) continue
-            setProgress(workDataOf("progress_msg" to "Adding Circle FTP: $category", "progress_pct" to (index * 100f / com.potflix.data.remote.CircleApi.CATEGORIES.size), KEY_QUICK_READY to true))
+            setProgress(workDataOf(
+                "progress_msg" to "Getting $category from Circle FTP",
+                "progress_pct" to (index * 100f / cats.size),
+                "progress_step" to "${index + 1}/${cats.size}",
+                KEY_QUICK_READY to true
+            ))
             val items = com.potflix.data.remote.CircleApi.fetchCategory(circleId, category)
-            items.chunked(500).forEach { chunk -> db.withTransaction { insertPreCrawledItems(chunk, isTv) } }
+                .filter { it.url != null && it.url !in knownLinks }
+            setProgress(workDataOf(
+                "progress_msg" to "Adding ${items.size} $category titles",
+                "progress_pct" to ((index + 0.5f) * 100f / cats.size),
+                "progress_step" to "${index + 1}/${cats.size}",
+                KEY_QUICK_READY to true
+            ))
+            items.chunked(1000).forEach { chunk ->
+                db.withTransaction {
+                    for (raw in chunk) {
+                        val item = raw.copy(title = com.potflix.util.TitleCleaner.clean(raw.title))
+                        val key = if (isTv) norm(item.title) + "|" + category else norm(item.title) + "|" + (item.year ?: "")
+                        var id = (if (isTv) seriesIds else movieIds)[key]
+                        if (id == null) {
+                            id = movieDao.insertMovie(
+                                com.potflix.data.local.entity.MovieEntity(
+                                    title = item.title, year = item.year ?: "", posterUrl = item.posterUrl,
+                                    category = item.category, region = null, tmdbId = null,
+                                    overview = null, rating = null
+                                )
+                            )
+                            if (id <= 0) continue
+                            (if (isTv) seriesIds else movieIds)[key] = id
+                            added++
+                        }
+                        for (v in item.resolvedVideos()) {
+                            if (!knownLinks.add(v.url)) continue
+                            movieDao.insertVideo(com.potflix.data.local.entity.VideoEntity(movieId = id, quality = v.quality, url = v.url, fileName = v.name))
+                        }
+                    }
+                }
+            }
             prefs.edit().putLong("cat_$circleId", System.currentTimeMillis()).apply()
             total += items.size
         }
+        setProgress(workDataOf("progress_msg" to "Circle FTP is up to date", "progress_pct" to 100f, KEY_QUICK_READY to true))
         prefs.edit().putLong("last", System.currentTimeMillis()).apply()
-        Log.d("SyncWorker", "Circle sync: $total titles")
+        Log.d("SyncWorker", "Circle sync: $total new links, $added new titles")
     }
 
     private suspend fun insertPreCrawledItems(items: List<PreCrawledMovie>, isTv: Boolean) {
