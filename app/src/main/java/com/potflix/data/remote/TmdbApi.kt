@@ -159,7 +159,10 @@ data class TmdbDetailDto(
     val created_by: List<TmdbCreator>? = null, // TV
     val recommendations: TmdbSearchResponse? = null,
     val similar: TmdbSearchResponse? = null,
-    val images: TmdbImages? = null
+    val images: TmdbImages? = null,
+    val vote_count: Int? = null,
+    val release_dates: TmdbReleaseDates? = null, // movie age ratings
+    val content_ratings: TmdbContentRatings? = null // TV age ratings
 )
 
 data class TmdbVideosResponse(
@@ -187,12 +190,20 @@ data class TmdbCredits(
 
 data class TmdbCrew(
     val name: String,
-    val job: String? = null
+    val job: String? = null,
+    val profile_path: String? = null
 )
 
 data class TmdbCreator(
-    val name: String
+    val name: String,
+    val profile_path: String? = null
 )
+
+data class TmdbReleaseDates(val results: List<TmdbCountryReleases>? = null)
+data class TmdbCountryReleases(val iso_3166_1: String? = null, val release_dates: List<TmdbReleaseDate>? = null)
+data class TmdbReleaseDate(val certification: String? = null)
+data class TmdbContentRatings(val results: List<TmdbContentRating>? = null)
+data class TmdbContentRating(val iso_3166_1: String? = null, val rating: String? = null)
 
 data class TmdbImages(
     val logos: List<TmdbLogo>? = null
@@ -215,7 +226,8 @@ data class TmdbLogo(
 data class TmdbCast(
     val name: String,
     val character: String?,
-    val order: Int
+    val order: Int,
+    val profile_path: String? = null
 )
 
 data class TmdbPersonSearchResponse(
@@ -231,7 +243,9 @@ data class TmdbPersonDto(
 )
 
 data class TmdbPersonCreditsResponse(
-    val cast: List<TmdbPersonCreditCastDto> = emptyList()
+    val cast: List<TmdbPersonCreditCastDto> = emptyList(),
+    /** Directing / writing / creating credits (so searching a director finds their films) */
+    val crew: List<TmdbPersonCreditCastDto> = emptyList()
 )
 
 data class TmdbPersonCreditCastDto(
@@ -240,6 +254,7 @@ data class TmdbPersonCreditCastDto(
     val name: String? = null,
     val release_date: String? = null,
     val first_air_date: String? = null,
-    val media_type: String? = null
+    val media_type: String? = null,
+    val job: String? = null
 )
 

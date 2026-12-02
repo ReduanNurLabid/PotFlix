@@ -122,23 +122,8 @@ fun DetailScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(movie?.title ?: "Details") },
-                navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
-            )
-        }
-    ) { padding ->
+    // No toolbar strip: the artwork starts at the top, with a floating back button over it
+    Scaffold { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -149,7 +134,7 @@ fun DetailScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = padding.calculateTopPadding(),
+                    top = 0.dp,
                     bottom = padding.calculateBottomPadding() + 80.dp
                 )
             ) {
@@ -241,6 +226,43 @@ fun DetailScreen(
                                 color = Color.White.copy(alpha = 0.8f),
                                 fontSize = 14.sp
                             )
+                        }
+                    }
+
+                    // ─── "Is it worth watching?" line: runtime · age rating · votes · language ───
+                    val infoBits = listOfNotNull(
+                        movie?.runtime?.takeIf { it > 0 }?.let { r -> if (r >= 60) "${r / 60}h ${r % 60}m" else "${r}m" },
+                        movie?.certification?.takeIf { it.isNotBlank() },
+                        movie?.voteCount?.takeIf { it > 0 }?.let { v ->
+                            "${if (v >= 1000) String.format("%.1fk", v / 1000.0) else v.toString()} ratings on TMDB"
+                        },
+                        movie?.language?.takeIf { it.isNotBlank() && !it.equals("en", true) }
+                            ?.let { java.util.Locale(it).getDisplayLanguage(java.util.Locale.ENGLISH).ifBlank { it.uppercase() } }
+                    )
+                    if (infoBits.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = infoBits.joinToString("  •  "),
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 13.sp
+                        )
+                    }
+                    // Genres up top as chips (they were only a line of text further down, and
+                    // were never filled from TMDB)
+                    if (!movie?.genres.isNullOrEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(movie!!.genres!!.take(5)) { g ->
+                                Text(
+                                    text = g,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .border(1.dp, Color.White.copy(alpha = 0.25f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
 
@@ -586,35 +608,73 @@ fun DetailScreen(
                         )
                     }
 
-                    // Cast
-                    if (!movie?.cast.isNullOrEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
+                    // Cast & crew: round photos, director/creator first, tap to find their titles
+                    val people = movie?.people ?: movie?.cast?.map { com.potflix.domain.model.Person(it, null, null) }
+                    if (!people.isNullOrEmpty()) {
+                        Spacer(modifier = Modifier.height(20.dp))
                         Text(
-                            text = "Cast",
+                            text = "Cast & Crew",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         androidx.compose.foundation.lazy.LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            items(movie!!.cast!!) { actor ->
-                                Box(
+                            items(people) { person ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
-                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF222222))
+                                        .width(84.dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                         .clickable {
-                                            navController.navigate(com.potflix.presentation.navigation.Screen.Search.createRoute(actor))
+                                            navController.navigate(com.potflix.presentation.navigation.Screen.Search.createRoute(person.name))
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .padding(vertical = 4.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(Color(0xFF26262E)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = person.name.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp
+                                        )
+                                        if (person.photo != null) {
+                                            AsyncImage(
+                                                model = person.photo,
+                                                contentDescription = person.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = actor,
-                                        color = Color.LightGray,
+                                        text = person.name,
+                                        color = Color.White,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        lineHeight = 15.sp
                                     )
+                                    if (!person.role.isNullOrBlank()) {
+                                        Text(
+                                            text = person.role,
+                                            color = if (person.role == "Director" || person.role == "Creator") MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.5f),
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1011,6 +1071,19 @@ fun DetailScreen(
                     }
                 }
             }
+        }
+
+        // Floating back button over the artwork (replaces the old toolbar strip)
+        IconButton(
+            onClick = { navController.navigateUp() },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 12.dp, top = 8.dp)
+                .size(42.dp)
+                .background(Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape)
+        ) {
+            Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
         }
 
         if (pullToRefreshState.verticalOffset > 0f || pullToRefreshState.isRefreshing) {
@@ -1606,14 +1679,14 @@ fun DetailCoverHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 440.dp)
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(16f / 10f)
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 440.dp)
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(16f / 10f)
                     .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(Color(0xFF0D0D11)),
                 contentAlignment = Alignment.Center

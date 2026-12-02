@@ -139,6 +139,14 @@ class MovieRepositoryImpl @Inject constructor(
                                 creditTitles.add(title)
                             }
                         }
+                        // Full filmography: everything they acted in, plus what they directed,
+                        // wrote or created (known_for only lists ~3 titles and no directing)
+                        try {
+                            val credits = tmdbApi.getPersonCombinedCredits(matchedPerson.id)
+                            val crewJobs = setOf("director", "writer", "screenplay", "creator", "novel", "story")
+                            (credits.cast + credits.crew.filter { (it.job ?: "").lowercase() in crewJobs })
+                                .forEach { c -> creditTmdbIds.add(c.id) }
+                        } catch (e: Exception) { /* known_for is still used */ }
 
                         val distinctIds = creditTmdbIds.distinct()
                         if (distinctIds.isNotEmpty()) {
@@ -243,9 +251,9 @@ class MovieRepositoryImpl @Inject constructor(
         
         return try {
             val tmdbDetails = if (currentMovie.type == "tv") {
-                api.getTvDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images")
+                api.getTvDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images,release_dates,content_ratings")
             } else {
-                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images")
+                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images,release_dates,content_ratings")
             }
             
             var trailerKey: String? = tmdbDetails.videos?.results?.firstOrNull { 
@@ -288,7 +296,27 @@ class MovieRepositoryImpl @Inject constructor(
                     ?.distinct()?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() },
                 similarTmdbIds = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
                     .map { it.id }.distinct().filter { it != tmdbId },
-                logoUrl = com.potflix.data.remote.TmdbLogo.best(tmdbDetails.images?.logos) ?: currentMovie.logoUrl
+                logoUrl = com.potflix.data.remote.TmdbLogo.best(tmdbDetails.images?.logos) ?: currentMovie.logoUrl,
+                genres = tmdbDetails.genres?.map { it.name }?.takeIf { it.isNotEmpty() } ?: currentMovie.genres,
+                people = run {
+                    val img = { p: String? -> p?.let { "https://image.tmdb.org/t/p/w185$it" } }
+                    val makers = if (currentMovie.type == "tv")
+                        tmdbDetails.created_by.orEmpty().map { com.potflix.domain.model.Person(it.name, "Creator", img(it.profile_path)) }
+                    else
+                        tmdbDetails.credits?.crew.orEmpty().filter { it.job.equals("Director", true) }
+                            .distinctBy { it.name }.map { com.potflix.domain.model.Person(it.name, "Director", img(it.profile_path)) }
+                    val actors = tmdbDetails.credits?.cast.orEmpty().sortedBy { it.order }.take(15)
+                        .map { com.potflix.domain.model.Person(it.name, it.character?.takeIf { c -> c.isNotBlank() }, img(it.profile_path)) }
+                    (makers.take(2) + actors).takeIf { it.isNotEmpty() }
+                },
+                voteCount = tmdbDetails.vote_count,
+                certification = if (currentMovie.type == "tv")
+                    tmdbDetails.content_ratings?.results?.let { r -> (r.firstOrNull { it.iso_3166_1 == "US" } ?: r.firstOrNull())?.rating }
+                else
+                    tmdbDetails.release_dates?.results?.let { r ->
+                        (r.firstOrNull { it.iso_3166_1 == "US" } ?: r.firstOrNull())?.release_dates
+                            ?.firstOrNull { !it.certification.isNullOrBlank() }?.certification
+                    }
             )
             similarCache[tmdbId] = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
                 .distinctBy { it.id }.filter { it.id != tmdbId }

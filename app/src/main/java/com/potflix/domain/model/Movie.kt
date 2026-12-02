@@ -32,7 +32,20 @@ data class Movie(
     /** TMDB recommendations + similar titles, used to build "More like this". */
     val similarTmdbIds: List<Int>? = null,
     /** TMDB title logo artwork (shown instead of plain title text). */
-    val logoUrl: String? = null
+    val logoUrl: String? = null,
+    /** Age rating (US): PG-13, R, TV-MA ... */
+    val certification: String? = null,
+    /** How many TMDB users rated it (context for the score). */
+    val voteCount: Int? = null,
+    /** Director(s)/creator(s) first, then cast, with photos. */
+    val people: List<Person>? = null
+)
+
+/** Someone in the credits, as shown on the details page. */
+data class Person(
+    val name: String,
+    val role: String?,      // character, or "Director" / "Creator"
+    val photo: String?
 )
 
 data class VideoSource(
