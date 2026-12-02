@@ -30,7 +30,9 @@ data class Movie(
     /** Director(s) for movies, creator(s) for series (from TMDB). */
     val director: String? = null,
     /** TMDB recommendations + similar titles, used to build "More like this". */
-    val similarTmdbIds: List<Int>? = null
+    val similarTmdbIds: List<Int>? = null,
+    /** TMDB title logo artwork (shown instead of plain title text). */
+    val logoUrl: String? = null
 )
 
 data class VideoSource(

@@ -262,6 +262,16 @@ class HomeViewModel @Inject constructor(
                     val trendingRes = repository.getTrendingSuggestions("all")
                     val top10 = trendingRes.getOrDefault(emptyList()).take(10)
                     _trendingMovies.value = top10
+                    // Title logo artwork for each slide (cached; text stays when there's none)
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        val withLogos = top10.map { m ->
+                            val id = m.tmdbId
+                            if (id != null && m.logoUrl == null) m.copy(logoUrl = repository.getLogoUrl(id, if (m.type == "tv") "tv" else "movie")) else m
+                        }
+                        // keep any enrichment that happened meanwhile, just add the logos
+                        val current = _trendingMovies.value
+                        _trendingMovies.value = current.map { c -> withLogos.firstOrNull { it.url == c.url }?.logoUrl?.let { c.copy(logoUrl = it) } ?: c }
+                    }
                     
                     val hero = top10.firstOrNull()
                     if (hero != null) {

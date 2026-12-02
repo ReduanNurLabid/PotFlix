@@ -176,11 +176,24 @@ fun DetailScreen(
 
             item {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = movie?.title ?: "Unknown Title",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    // Title logo artwork (like the desktop app), plain text when TMDB has none
+                    if (!movie?.logoUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = movie?.logoUrl,
+                            contentDescription = movie?.title,
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .heightIn(max = 100.dp)
+                        )
+                    } else {
+                        Text(
+                            text = movie?.title ?: "Unknown Title",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     
                     // Netflix-style Metadata Row
@@ -836,117 +849,138 @@ fun DetailScreen(
                 if (selectedSeason != null) {
                     items(selectedSeason.episodes) { episode ->
                         var episodeFocused by remember { mutableStateOf(false) }
-                        ListItem(
+                        var overviewExpanded by remember(episode.url) { mutableStateOf(false) }
+                        val epDownload = downloads.find { it.streamUrl == episode.url }
+                        val isLast = episode.url == lastPlayedEpisodeUrl
+                        val playEpisode: () -> Unit = {
+                            viewModel.onPlayStarted()
+                            viewModel.saveLastPlayedEpisode(episode.url)
+                            val fullTitle = if (movie != null) "${movie?.title} • ${episode.title}" else episode.title
+                            if (epDownload?.status == com.potflix.service.DownloadService.STATUS_SUCCESSFUL && epDownload.localUri != null) {
+                                playVideo(epDownload.localUri, fullTitle)
+                            } else {
+                                playVideo(episode.url, fullTitle)
+                            }
+                        }
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(if (episodeFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent)
                                 .onFocusChanged { episodeFocused = it.isFocused }
-                                .then(if (episodeFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color.White.copy(alpha=0.05f)) else Modifier)
-                                .clickable {
-                                    val epDownload = downloads.find { it.streamUrl == episode.url }
-                                    viewModel.onPlayStarted()
-                                    viewModel.saveLastPlayedEpisode(episode.url)
-                                    
-                                    val fullTitle = if (movie != null) "${movie?.title} • ${episode.title}" else episode.title
-                                    if (epDownload?.status == com.potflix.service.DownloadService.STATUS_SUCCESSFUL && epDownload.localUri != null) {
-                                        playVideo(epDownload.localUri, fullTitle)
-                                    } else {
-                                        playVideo(episode.url, fullTitle)
-                                    }
-                                },
-                            headlineContent = { 
-                                val titleText = if ((episode.number ?: 0) > 0) "${episode.number}. ${episode.title}" else episode.title
-                                Text(
-                                    text = titleText, 
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                ) 
-                            },
-                            supportingContent = { 
-                                Column {
-                                    if (!episode.overview.isNullOrEmpty()) {
-                                        Text(
-                                            text = episode.overview ?: "",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            maxLines = 2,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(vertical = 4.dp)
+                                .then(if (episodeFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) else Modifier)
+                                .clickable(onClick = playEpisode)
+                                .padding(vertical = 6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Thumbnail with play badge
+                                Box(
+                                    modifier = Modifier
+                                        .width(128.dp)
+                                        .height(72.dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF1C1C22))
+                                ) {
+                                    val still = episode.stillPath ?: movie?.backdrop
+                                    if (still != null) {
+                                        AsyncImage(
+                                            model = still,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
                                         )
                                     }
-                                    if (!episode.quality.isNullOrEmpty()) {
-                                        Text(episode.quality ?: "", style = MaterialTheme.typography.labelMedium) 
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        contentDescription = "Play",
+                                        tint = Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .size(30.dp)
+                                            .background(Color.Black.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape)
+                                            .padding(4.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if ((episode.number ?: 0) > 0) "${episode.number}. ${episode.title}" else episode.title,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    val meta = listOfNotNull(episode.quality?.takeIf { it.isNotBlank() }).joinToString(" • ")
+                                    if (meta.isNotEmpty()) {
+                                        Text(meta, color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                                     }
-                                    if (episode.url == lastPlayedEpisodeUrl) {
+                                    if (isLast) {
                                         Text(
-                                            text = "Last Played",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = "Continue watching",
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
                                             modifier = Modifier.padding(top = 2.dp)
                                         )
                                     }
                                 }
-                            },
-                            leadingContent = {
-                                if (episode.stillPath != null) {
-                                    Box(modifier = Modifier.width(120.dp).height(68.dp)) {
-                                        AsyncImage(
-                                            model = episode.stillPath,
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                        Icon(
-                                            Icons.Default.PlayArrow,
-                                            contentDescription = "Play",
-                                            tint = Color.White,
-                                            modifier = Modifier.align(Alignment.Center).size(24.dp).background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape)
-                                        )
-                                    }
-                                } else {
-                                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(40.dp))
-                                }
-                            },
-                            trailingContent = {
-                                val epDownload = downloads.find { it.streamUrl == episode.url }
-                                IconButton(
-                                    onClick = {
-                                        if (!isUserLoggedIn) {
-                                            showGuestDownloadDialog = true
-                                        } else {
-                                            if (epDownload == null || epDownload.status == com.potflix.service.DownloadService.STATUS_FAILED) {
+                                // Small download control (was a full-size button)
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .clickable {
+                                            if (!isUserLoggedIn) {
+                                                showGuestDownloadDialog = true
+                                            } else if (epDownload == null || epDownload.status == com.potflix.service.DownloadService.STATUS_FAILED) {
                                                 val fullTitle = "${movie?.title ?: "TV Show"} - S${selectedSeason?.number ?: 1}E${episode.number ?: 1} - ${episode.title}"
-                                                viewModel.startDownload(
-                                                    title = fullTitle,
-                                                    streamUrl = episode.url,
-                                                    poster = episode.stillPath ?: movie?.poster
-                                                )
+                                                viewModel.startDownload(title = fullTitle, streamUrl = episode.url, poster = episode.stillPath ?: movie?.poster)
                                             } else {
-                                                com.potflix.presentation.watchlist.LibraryNav.requestedTab = com.potflix.presentation.watchlist.LibraryNav.TAB_DOWNLOADS; navController.navigate(Screen.Watchlist.route)
+                                                com.potflix.presentation.watchlist.LibraryNav.requestedTab = com.potflix.presentation.watchlist.LibraryNav.TAB_DOWNLOADS
+                                                navController.navigate(Screen.Watchlist.route)
                                             }
-                                        }
-                                    }
+                                        },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    if (epDownload != null) {
-                                        if (epDownload.status == com.potflix.service.DownloadService.STATUS_SUCCESSFUL) {
-                                            Icon(androidx.compose.material.icons.Icons.Default.Check, contentDescription = "Downloaded", tint = Color(0xFF4CAF50))
-                                        } else if (epDownload.status == com.potflix.service.DownloadService.STATUS_FAILED) {
-                                            Icon(painter = androidx.compose.ui.res.painterResource(id = com.potflix.R.drawable.ic_nav_downloads), contentDescription = "Retry", tint = MaterialTheme.colorScheme.error)
-                                        } else {
-                                            CircularProgressIndicator(
-                                                progress = { epDownload.progress / 100f },
-                                                modifier = Modifier.size(24.dp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                strokeWidth = 2.dp
-                                            )
-                                        }
-                                    } else {
-                                        Icon(painter = androidx.compose.ui.res.painterResource(id = com.potflix.R.drawable.ic_nav_downloads), contentDescription = "Download")
+                                    when {
+                                        epDownload?.status == com.potflix.service.DownloadService.STATUS_SUCCESSFUL ->
+                                            Icon(androidx.compose.material.icons.Icons.Default.Check, contentDescription = "Downloaded", tint = Color(0xFF4CAF50), modifier = Modifier.size(20.dp))
+                                        epDownload?.status == com.potflix.service.DownloadService.STATUS_FAILED ->
+                                            Icon(painter = androidx.compose.ui.res.painterResource(id = com.potflix.R.drawable.ic_nav_downloads), contentDescription = "Retry download", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                                        epDownload != null ->
+                                            CircularProgressIndicator(progress = { epDownload.progress / 100f }, modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+                                        else ->
+                                            Icon(painter = androidx.compose.ui.res.painterResource(id = com.potflix.R.drawable.ic_nav_downloads), contentDescription = "Download", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
-                        )
+                            // Full overview: 3 lines, tap "More" to read all of it
+                            if (!episode.overview.isNullOrBlank()) {
+                                Text(
+                                    text = episode.overview ?: "",
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    maxLines = if (overviewExpanded) Int.MAX_VALUE else 3,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                                if ((episode.overview?.length ?: 0) > 140) {
+                                    Text(
+                                        text = if (overviewExpanded) "Less" else "More",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .clickable { overviewExpanded = !overviewExpanded }
+                                            .padding(vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

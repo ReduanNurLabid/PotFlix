@@ -207,17 +207,37 @@ fun SettingsScreen(
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
+                                        // Google profile photo and name instead of the bare email
+                                        val profile = remember(email) { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
+                                        val photo = profile?.photoUrl?.toString()
+                                            ?: profile?.providerData?.firstNotNullOfOrNull { it.photoUrl }?.toString()
+                                        val name = profile?.displayName?.takeIf { it.isNotBlank() }
+                                            ?: profile?.providerData?.firstNotNullOfOrNull { it.displayName?.takeIf { n -> n.isNotBlank() } }
                                         Text(
-                                            text = email!!.take(1).uppercase(),
+                                            text = (name ?: email!!).take(1).uppercase(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 20.sp,
                                             color = Color.White
                                         )
+                                        if (photo != null) {
+                                            coil.compose.AsyncImage(
+                                                model = photo,
+                                                contentDescription = name,
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                            )
+                                        }
                                     }
                                     Spacer(modifier = Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
+                                        val profileName = remember(email) {
+                                            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { u ->
+                                                u.displayName?.takeIf { it.isNotBlank() }
+                                                    ?: u.providerData.firstNotNullOfOrNull { it.displayName?.takeIf { n -> n.isNotBlank() } }
+                                            }
+                                        }
                                         Text(
-                                            text = email!!,
+                                            text = profileName ?: email!!.substringBefore('@'),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
                                             color = Color.White,

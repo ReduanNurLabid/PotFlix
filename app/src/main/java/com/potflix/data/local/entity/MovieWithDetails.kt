@@ -64,9 +64,8 @@ data class MovieWithDetails(
             year = movie.year?.toIntOrNull(),
             quality = resolvedQuality,
             type = when {
-                movie.category?.contains("Series", ignoreCase = true) == true -> "tv"
-                movie.category?.contains("tvshows", ignoreCase = true) == true -> "tv"
-                videos.any { it.quality == "Tv & Web Series" } -> "tv"
+                com.potflix.util.MediaKind.isTvCategory(movie.category) -> "tv"
+                videos.any { com.potflix.util.MediaKind.isSeriesQuality(it.quality) } -> "tv"
                 movie.category == "Animation" -> "Animation"
                 else -> "movie"
             },

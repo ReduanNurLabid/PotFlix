@@ -117,7 +117,7 @@ class TvSeriesViewModel @Inject constructor(
                         val dynamicCategoryMovies = mutableMapOf<String, List<Movie>>()
                         
                         val tvCategories = dbCategories.filter { 
-                            it.id.contains("tvshows") || it.id.contains("Series", ignoreCase = true) 
+                            com.potflix.util.MediaKind.isTvCategory(it.id)
                         }
                         val selectedCategories = tvCategories.sortedBy { it.name }
                         

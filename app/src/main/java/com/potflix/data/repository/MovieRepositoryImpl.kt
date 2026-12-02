@@ -243,9 +243,9 @@ class MovieRepositoryImpl @Inject constructor(
         
         return try {
             val tmdbDetails = if (currentMovie.type == "tv") {
-                api.getTvDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar")
+                api.getTvDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images")
             } else {
-                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar")
+                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar,images")
             }
             
             var trailerKey: String? = tmdbDetails.videos?.results?.firstOrNull { 
@@ -287,7 +287,8 @@ class MovieRepositoryImpl @Inject constructor(
                     else tmdbDetails.credits?.crew?.filter { it.job.equals("Director", true) }?.map { it.name })
                     ?.distinct()?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() },
                 similarTmdbIds = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
-                    .map { it.id }.distinct().filter { it != tmdbId }
+                    .map { it.id }.distinct().filter { it != tmdbId },
+                logoUrl = com.potflix.data.remote.TmdbLogo.best(tmdbDetails.images?.logos) ?: currentMovie.logoUrl
             )
             similarCache[tmdbId] = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
                 .distinctBy { it.id }.filter { it.id != tmdbId }
@@ -490,7 +491,7 @@ class MovieRepositoryImpl @Inject constructor(
         val candidates = movieDao.getAllByTmdbIds(results.map { it.id.toLong() }.distinct())
         fun isTv(m: com.potflix.data.local.entity.MovieWithDetails): Boolean {
             val cat = m.movie.category ?: ""
-            return cat.contains("Series", ignoreCase = true) || cat.startsWith("tvshows", ignoreCase = true)
+            return com.potflix.util.MediaKind.isTvCategory(cat) || m.videos.any { com.potflix.util.MediaKind.isSeriesQuality(it.quality) }
         }
         val matched = mutableListOf<com.potflix.data.local.entity.MovieWithDetails>()
         val seen = mutableSetOf<String>()
@@ -529,6 +530,19 @@ class MovieRepositoryImpl @Inject constructor(
      * Library titles in a TMDB genre, most popular first: TMDB's top titles of that genre
      * (3 pages = 60) matched against the library. Cached for 6 hours per genre.
      */
+    // Title logos by "type:tmdbId" (null = none on TMDB)
+    private val logoCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    override suspend fun getLogoUrl(tmdbId: Int, type: String): String? {
+        val key = "$type:$tmdbId"
+        logoCache[key]?.let { return it.ifEmpty { null } }
+        return try {
+            val url = com.potflix.data.remote.TmdbLogo.best(api.getImages(if (type == "tv") "tv" else "movie", tmdbId).logos)
+            logoCache[key] = url ?: ""
+            url
+        } catch (e: Exception) { null }
+    }
+
     // TMDB recommendations + similar per title (filled by getMovieDetails)
     private val similarCache = java.util.concurrent.ConcurrentHashMap<Int, List<com.potflix.data.remote.TmdbMovieDto>>()
 
@@ -892,7 +906,7 @@ class MovieRepositoryImpl @Inject constructor(
             val hit = try { movieDao.searchMovies(title) } catch (e: Exception) { emptyList() }
                 .firstOrNull { m ->
                     normalizeTitle(m.movie.title) == key &&
-                        (parsed.type != "tv" || (m.movie.category ?: "").let { it.contains("Series", true) || it.startsWith("tvshows", true) }) &&
+                        (parsed.type != "tv" || com.potflix.util.MediaKind.isTvCategory(m.movie.category)) &&
                         (parsed.year == null || m.movie.year?.take(4) == parsed.year.toString())
                 }
             if (hit != null) return hit.toDomainModel(activeServer)

@@ -49,13 +49,23 @@ interface PotFlixApi {
     suspend fun getMovieDetail(
         @Path("movie_id") movieId: Int,
         @Query("append_to_response") appendToResponse: String = "credits,videos",
-        @Query("language") language: String = "en-US"
+        @Query("language") language: String = "en-US",
+        @Query("include_image_language") imageLanguages: String = "en,null"
     ): com.potflix.data.remote.TmdbDetailDto
     
     @GET("3/tv/{tv_id}")
     suspend fun getTvDetail(
         @Path("tv_id") tvId: Int,
         @Query("append_to_response") appendToResponse: String = "credits,videos",
-        @Query("language") language: String = "en-US"
+        @Query("language") language: String = "en-US",
+        @Query("include_image_language") imageLanguages: String = "en,null"
     ): com.potflix.data.remote.TmdbDetailDto
+
+    /** Title logos (transparent PNG artwork of the title), English or language-neutral. */
+    @GET("3/{type}/{id}/images")
+    suspend fun getImages(
+        @Path("type") type: String,
+        @Path("id") id: Int,
+        @Query("include_image_language") imageLanguages: String = "en,null"
+    ): com.potflix.data.remote.TmdbImages
 }

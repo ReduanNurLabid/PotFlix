@@ -9,6 +9,7 @@ interface MovieRepository {
     suspend fun searchMovies(query: String): Result<List<Movie>>
     suspend fun getMovieDetails(movie: Movie): Result<Movie>
     suspend fun getMoreLikeThis(movie: Movie, limit: Int = 20): Result<List<Movie>>
+    suspend fun getLogoUrl(tmdbId: Int, type: String): String?
     suspend fun getSeriesEpisodes(url: String): Result<List<Season>>
     suspend fun getTrendingSuggestions(type: String): Result<List<Movie>>
     fun getTrendingSuggestionsFlow(type: String): Flow<List<Movie>>

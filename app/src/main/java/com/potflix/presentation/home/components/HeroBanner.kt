@@ -132,17 +132,28 @@ fun HeroBanner(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Movie Title
-            Text(
-                text = movie.title,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Black,
-                    fontSize = 32.sp,
-                    textAlign = TextAlign.Center
-                ),
-                color = Color.White,
-                maxLines = 2
-            )
+            // Title: the movie's own logo artwork when TMDB has one, plain text otherwise
+            if (!movie.logoUrl.isNullOrBlank()) {
+                coil.compose.AsyncImage(
+                    model = movie.logoUrl,
+                    contentDescription = movie.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .heightIn(max = 110.dp)
+                )
+            } else {
+                Text(
+                    text = movie.title,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        fontSize = 32.sp,
+                        textAlign = TextAlign.Center
+                    ),
+                    color = Color.White,
+                    maxLines = 2
+                )
+            }
 
             if (!movie.genres.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))

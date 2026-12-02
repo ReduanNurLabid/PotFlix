@@ -158,7 +158,8 @@ data class TmdbDetailDto(
     val vote_average: Double? = null,
     val created_by: List<TmdbCreator>? = null, // TV
     val recommendations: TmdbSearchResponse? = null,
-    val similar: TmdbSearchResponse? = null
+    val similar: TmdbSearchResponse? = null,
+    val images: TmdbImages? = null
 )
 
 data class TmdbVideosResponse(
@@ -192,6 +193,24 @@ data class TmdbCrew(
 data class TmdbCreator(
     val name: String
 )
+
+data class TmdbImages(
+    val logos: List<TmdbLogo>? = null
+)
+
+data class TmdbLogo(
+    val file_path: String? = null,
+    val iso_639_1: String? = null,
+    val vote_average: Double? = null
+) {
+    companion object {
+        /** Best title logo: English first, then language-neutral; highest rated. */
+        fun best(logos: List<TmdbLogo>?): String? = logos.orEmpty()
+            .filter { !it.file_path.isNullOrBlank() && (it.iso_639_1 == "en" || it.iso_639_1 == null) }
+            .sortedWith(compareByDescending<TmdbLogo> { it.iso_639_1 == "en" }.thenByDescending { it.vote_average ?: 0.0 })
+            .firstOrNull()?.file_path?.let { "https://image.tmdb.org/t/p/w500$it" }
+    }
+}
 
 data class TmdbCast(
     val name: String,
