@@ -1,6 +1,6 @@
 package com.potflix.data.local.preferences
 
-enum class ServerType { FTP, ALIST }
+enum class ServerType { FTP, ALIST, CIRCLE }
 
 data class ServerConfig(
     val id: String,
@@ -26,6 +26,16 @@ data class ServerConfig(
             isBuiltIn = true
         )
 
-        val BUILT_IN_SERVERS = listOf(DHAKAFLIX, NAGORDOLA)
+        /** Circle FTP: its titles live in the same library (synced from its catalog API) and
+         *  are resolved to files when played; behaves like DhakaFlix everywhere else. */
+        val CIRCLE = ServerConfig(
+            id = "circle",
+            name = "Circle FTP (BDIX)",
+            baseUrl = "http://new.circleftp.net:5000/",
+            type = ServerType.CIRCLE,
+            isBuiltIn = true
+        )
+
+        val BUILT_IN_SERVERS = listOf(DHAKAFLIX, CIRCLE, NAGORDOLA)
     }
 }

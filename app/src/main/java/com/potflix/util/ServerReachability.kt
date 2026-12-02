@@ -33,6 +33,7 @@ object ServerReachability {
                 conn.disconnect()
                 ok
             }
+            ServerType.CIRCLE -> com.potflix.data.remote.CircleApi.isReachable()
             ServerType.FTP -> {
                 // DhakaFlix content hosts (the config's base host is only a landing page).
                 val conn = URL("http://172.16.50.7/DHAKA-FLIX-7/").openConnection() as HttpURLConnection
