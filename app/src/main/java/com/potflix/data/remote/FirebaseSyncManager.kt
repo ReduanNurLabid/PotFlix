@@ -141,10 +141,15 @@ class FirebaseSyncManager @Inject constructor() {
 
     private fun getUserId(): String? = auth.currentUser?.uid
 
+    /**
+     * Uploads the given history entries (merged into the cloud document, one field per title).
+     * Pass only entries that changed: uploading the whole list overwrote newer progress the
+     * desktop app had written for other titles.
+     */
     fun syncWatchHistory(history: List<Movie>) {
         val uid = getUserId() ?: return
-        
-        // Convert the history to a map
+        if (history.isEmpty()) return
+
         val data = history.associate { movie ->
             movie.url.hashCode().toString() to mapOf(
                 "title" to movie.title,
@@ -153,13 +158,22 @@ class FirebaseSyncManager @Inject constructor() {
                 "playbackPosition" to movie.playbackPosition,
                 "duration" to movie.duration,
                 "lastPlayedStreamUrl" to movie.lastPlayedStreamUrl,
-                "isWatched" to movie.isWatched
+                "isWatched" to movie.isWatched,
+                "timestamp" to (movie.updatedAt ?: 0L)
             )
         }
-        
+
         firestore.collection("users").document(uid).collection("data").document("history")
             .set(data, SetOptions.merge())
             .addOnFailureListener { e -> Log.e("FirebaseSyncManager", "Failed to sync history", e) }
+    }
+
+    /** Deletes one title from the cloud history (a merge-upload can't remove fields). */
+    fun removeHistoryEntry(url: String) {
+        val uid = getUserId() ?: return
+        firestore.collection("users").document(uid).collection("data").document("history")
+            .update(url.hashCode().toString(), com.google.firebase.firestore.FieldValue.delete())
+            .addOnFailureListener { e -> Log.w("FirebaseSyncManager", "Failed to remove history entry", e) }
     }
 
     fun syncWatchlist(watchlist: List<LocalMovieEntity>) {

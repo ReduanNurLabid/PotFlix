@@ -52,7 +52,8 @@ class CloudRestore @Inject constructor(
                 playbackPosition = (h["playbackPosition"] as? Number)?.toLong(),
                 duration = (h["duration"] as? Number)?.toLong(),
                 lastPlayedStreamUrl = h["lastPlayedStreamUrl"] as? String,
-                isWatched = h["isWatched"] as? Boolean ?: false
+                isWatched = h["isWatched"] as? Boolean ?: false,
+                updatedAt = (h["timestamp"] as? Number)?.toLong()?.takeIf { it > 0 }
             )
         }
         added += movieRepository.mergeCloudHistory(cloudHistory)

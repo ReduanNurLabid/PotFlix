@@ -667,8 +667,8 @@ class MovieRepositoryImpl @Inject constructor(
             )
         } else {
             movie
-        }
-        
+        }.copy(updatedAt = System.currentTimeMillis())
+
         currentHistory.add(0, movieToInsert)
         
         // Keep only top 15
@@ -680,7 +680,7 @@ class MovieRepositoryImpl @Inject constructor(
         
         // Save to SharedPreferences asynchronously so it doesn't block
         prefs.edit().putString("history", gson.toJson(currentHistory)).apply()
-        firebaseSyncManager.syncWatchHistory(currentHistory)
+        firebaseSyncManager.syncWatchHistory(listOf(movieToInsert))
     }
 
     override fun getWatchHistoryFlow(): Flow<List<Movie>> {
@@ -694,12 +694,14 @@ class MovieRepositoryImpl @Inject constructor(
         val index = currentHistory.indexOfFirst { it.url == movieUrl }
         val isWatched = duration > 0 && position >= (duration * 0.9)
         
+        val now = System.currentTimeMillis()
         if (index != -1) {
             currentHistory[index] = currentHistory[index].copy(
                 playbackPosition = if (isWatched) 0L else position,
                 duration = duration,
                 lastPlayedStreamUrl = streamUrl,
-                isWatched = isWatched
+                isWatched = isWatched,
+                updatedAt = now
             )
         } else {
             // Movie not in history yet: take its real title/poster from the library,
@@ -715,16 +717,17 @@ class MovieRepositoryImpl @Inject constructor(
                 playbackPosition = if (isWatched) 0L else position,
                 duration = duration,
                 lastPlayedStreamUrl = streamUrl,
-                isWatched = isWatched
+                isWatched = isWatched,
+                updatedAt = now
             ))
             if (currentHistory.size > 15) {
                 currentHistory.removeLast()
             }
         }
-        
+
         _watchHistory.value = currentHistory
         prefs.edit().putString("history", gson.toJson(currentHistory)).apply()
-        firebaseSyncManager.syncWatchHistory(currentHistory)
+        currentHistory.firstOrNull { it.url == movieUrl }?.let { firebaseSyncManager.syncWatchHistory(listOf(it)) }
         
         // Globally track watched streams
         if (isWatched) {
@@ -815,15 +818,37 @@ class MovieRepositoryImpl @Inject constructor(
         (!m.title.contains(' ') && m.title.count { it == '.' } >= 2)
 
     override suspend fun mergeCloudHistory(cloud: List<Movie>): Int {
-        val current = _watchHistory.value
-        val known = current.map { it.url }.toSet()
-        val missing = cloud.filter { it.url !in known }
-        if (missing.isEmpty()) return 0
-        val merged = (current + missing).take(15)
+        // Newest copy wins: a cloud entry replaces ours when its timestamp is newer (e.g. you kept
+        // watching on the PC). Entries without a timestamp (old uploads) only fill gaps.
+        val byUrl = _watchHistory.value.associateBy { it.url }.toMutableMap()
+        var changed = 0
+        for (c in cloud) {
+            val local = byUrl[c.url]
+            val cloudTs = c.updatedAt ?: 0L
+            if (local == null) {
+                byUrl[c.url] = c
+                changed++
+            } else if (cloudTs > (local.updatedAt ?: 0L) + 2000) {
+                byUrl[c.url] = local.copy(
+                    playbackPosition = c.playbackPosition,
+                    duration = c.duration,
+                    lastPlayedStreamUrl = c.lastPlayedStreamUrl ?: local.lastPlayedStreamUrl,
+                    isWatched = c.isWatched,
+                    updatedAt = cloudTs
+                )
+                changed++
+            }
+        }
+        if (changed == 0) return 0
+        // Most recent first; entries without a timestamp keep their order after the dated ones
+        val merged = byUrl.values.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<Movie>> { it.value.updatedAt ?: 0L }.thenBy { it.index })
+            .map { it.value }
+            .take(15)
         _watchHistory.value = merged
         prefs.edit().putString("history", gson.toJson(merged)).apply()
         repairWatchHistory() // fill titles/posters from the library where possible
-        return missing.size
+        return changed
     }
 
     override suspend fun repairWatchHistory() {
@@ -880,7 +905,8 @@ class MovieRepositoryImpl @Inject constructor(
         if (merged != original) {
             _watchHistory.value = merged
             prefs.edit().putString("history", gson.toJson(merged)).apply()
-            firebaseSyncManager.syncWatchHistory(merged)
+            // Upload only the repaired entries, never the whole list over newer cloud data
+            firebaseSyncManager.syncWatchHistory(merged.filter { it !in original })
         }
     }
 
@@ -891,7 +917,7 @@ class MovieRepositoryImpl @Inject constructor(
             currentHistory.removeAt(index)
             _watchHistory.value = currentHistory
             prefs.edit().putString("history", gson.toJson(currentHistory)).apply()
-            firebaseSyncManager.syncWatchHistory(currentHistory)
+            firebaseSyncManager.removeHistoryEntry(movieUrl) // otherwise it came back from the cloud
         }
     }
 

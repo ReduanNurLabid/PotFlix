@@ -23,7 +23,10 @@ data class Movie(
     val playbackPosition: Long? = null,
     val duration: Long? = null,
     val lastPlayedStreamUrl: String? = null,
-    val isWatched: Boolean = false
+    val isWatched: Boolean = false,
+    /** When this history entry was last watched (ms). Synced as "timestamp" so the newer of the
+     *  phone's and the PC's copy wins. Null for entries saved before 3.2. */
+    val updatedAt: Long? = null
 )
 
 data class VideoSource(
