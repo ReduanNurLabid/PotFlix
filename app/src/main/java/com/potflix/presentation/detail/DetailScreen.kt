@@ -582,7 +582,9 @@ fun DetailScreen(
                     )
 
                     // Director (movies) / Created by (series)
-                    if (!movie?.director.isNullOrBlank()) {
+                    // Only when Cast & Crew doesn't already show them (with photo) below
+                    if (!movie?.director.isNullOrBlank() &&
+                        movie?.people.orEmpty().none { it.role == "Director" || it.role == "Creator" }) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = androidx.compose.ui.text.buildAnnotatedString {
