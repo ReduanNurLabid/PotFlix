@@ -1,9 +1,9 @@
 {
-  "versionCode": 311,
-  "versionName": "3.1.1",
+  "versionCode": 320,
+  "versionName": "3.2.0",
   "apkUrl": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArm64": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk",
   "apkUrlArmV7": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-armeabi-v7a-release.apk",
   "apkUrlUniversal": "https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-x86_64-release.apk",
-  "releaseNotes": "PotFlix v3.1.1:\n• Trending is now a slideshow: swipe through the top 10, auto-plays and pauses when you touch it\n• Trending fixed: no more old movies showing up as trending\n• New genre rows on Movies and Series: Action, Sci-Fi, Comedy, Horror, Drama, Mystery and more\n• Redesigned Search: one-line search bar, cleaner recent searches and Browse by Genre tiles\n• My List: Saved and Downloads in clear tabs (long-press to remove)\n• Smooth spinning-logo intro and loading animation\n• Android TV: the remote now reaches every button (player controls, rows, Top 10), with clear focus highlights; OK no longer opens things twice\n• Continue Watching shows proper titles and posters\n• Already on v3.1.0? Just tap Update, no reinstall needed this time"
+  "releaseNotes": "PotFlix v3.2.0:\n• Circle FTP added: tens of thousands more movies and series, imported automatically in the background (no manual sync)\n• If a title is missing on one server, it plays from another one that works on your network\n• New sync banner above the bottom bar with clear progress\n• First launch finds the servers that work for you and connects by itself\n• Movie page redesign: full-width cover, title logos, trailer plays inside the app\n• More info to decide: runtime, age rating, number of ratings, genres, director\n• Cast & Crew with photos, and a More Like This row of titles you can play\n• Search by director (e.g. Christopher Nolan)\n• Better episode list: readable overviews, smaller download button, Continue watching\n• \"Wrong info?\" (was Fix TMDB): your pick always applies for you, and the right year is saved\n• Fixed: Hindi TV Serials and other series showing no streams\n• Watch history syncs with the PC without losing progress\n• Profile shows your Google photo and name\n• Just tap Update, no reinstall needed"
 }
