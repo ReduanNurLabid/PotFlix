@@ -599,17 +599,6 @@ fun DetailScreen(
                         )
                     }
 
-                    // Genres
-                    if (!movie?.genres.isNullOrEmpty()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = movie!!.genres!!.joinToString(" • "),
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
-                        )
-                    }
-
                     // Cast & crew: round photos, director/creator first, tap to find their titles
                     val people = movie?.people ?: movie?.cast?.map { com.potflix.domain.model.Person(it, null, null) }
                     if (!people.isNullOrEmpty()) {
@@ -1075,8 +1064,9 @@ fun DetailScreen(
             }
         }
 
-        // Floating back button over the artwork (replaces the old toolbar strip)
-        IconButton(
+        // Floating back button over the artwork (replaces the old toolbar strip); hidden while
+        // a trailer plays, which has its own close button
+        if (!isPlayingTrailer) IconButton(
             onClick = { navController.navigateUp() },
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -1675,14 +1665,22 @@ fun DetailCoverHeader(
         modifier = modifier
     ) { playing ->
         if (playing && !trailerKey.isNullOrBlank()) {
-            TrailerPlayer(
-                trailerKey = trailerKey,
-                onClose = onCloseTrailer,
+            // Below the status bar (its own close button must not sit under the clock), at
+            // the video's real 16:9 shape so there's no black band under it
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp)
-                    .aspectRatio(16f / 10f)
-            )
+                    .background(Color.Black)
+                    .statusBarsPadding()
+            ) {
+                TrailerPlayer(
+                    trailerKey = trailerKey,
+                    onClose = onCloseTrailer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                )
+            }
         } else {
             Box(
                 modifier = Modifier
