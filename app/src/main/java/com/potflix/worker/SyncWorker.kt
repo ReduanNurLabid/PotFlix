@@ -111,13 +111,46 @@ class SyncWorker @AssistedInject constructor(
     }
 
     /** Must run inside a transaction for speed. Same dedupe rules as before for both sources. */
+    /**
+     * Pulls Circle FTP's catalog (about 40k titles, straight from its API over BDIX) into the
+     * library, at most every 12 hours and only when Circle answers. Titles DhakaFlix also has
+     * get Circle as an extra source; the rest are added.
+     */
+    private suspend fun circleSync() {
+        val prefs = applicationContext.getSharedPreferences("circle_sync", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val cycleMs = 12 * 60 * 60 * 1000L
+        if (now - prefs.getLong("last", 0L) < cycleMs) return
+        if (!com.potflix.data.remote.CircleApi.isReachable()) return
+        // Android stops background jobs after a few minutes; each finished category is
+        // remembered so the next run continues where this one was cut off.
+        var cycleStart = prefs.getLong("cycle", 0L)
+        if (now - cycleStart > cycleMs) { cycleStart = now; prefs.edit().putLong("cycle", now).apply() }
+        var total = 0
+        for ((index, cat) in com.potflix.data.remote.CircleApi.CATEGORIES.withIndex()) {
+            val (circleId, category, isTv) = cat
+            if (prefs.getLong("cat_$circleId", 0L) >= cycleStart) continue
+            setProgress(workDataOf("progress_msg" to "Adding Circle FTP: $category", "progress_pct" to (index * 100f / com.potflix.data.remote.CircleApi.CATEGORIES.size), KEY_QUICK_READY to true))
+            val items = com.potflix.data.remote.CircleApi.fetchCategory(circleId, category)
+            items.chunked(500).forEach { chunk -> db.withTransaction { insertPreCrawledItems(chunk, isTv) } }
+            prefs.edit().putLong("cat_$circleId", System.currentTimeMillis()).apply()
+            total += items.size
+        }
+        prefs.edit().putLong("last", System.currentTimeMillis()).apply()
+        Log.d("SyncWorker", "Circle sync: $total titles")
+    }
+
     private suspend fun insertPreCrawledItems(items: List<PreCrawledMovie>, isTv: Boolean) {
         for (raw in items) {
             val item = raw.copy(title = com.potflix.util.TitleCleaner.clean(raw.title))
             if (isTv) {
-                val exists = movieDao.searchMovies(item.title)
-                    .any { it.movie.category == item.category && it.movie.title.equals(item.title, ignoreCase = true) }
-                if (exists) continue
+                val existing = movieDao.searchMovies(item.title)
+                    .firstOrNull { it.movie.category == item.category && it.movie.title.equals(item.title, ignoreCase = true) }
+                if (existing != null) {
+                    // Same series from another source (e.g. Circle): keep it as an extra source
+                    insertMissingVideos(existing.movie.id, item)
+                    continue
+                }
                 val movieId = movieDao.insertMovie(
                     com.potflix.data.local.entity.MovieEntity(
                         title = item.title,
@@ -165,6 +198,13 @@ class SyncWorker @AssistedInject constructor(
             val isFullSync = inputData.getBoolean("isFullSync", false)
             val isInitialLoad = inputData.getBoolean("isInitialLoad", true)
 
+            // Automatic background refresh of the Circle FTP catalog (queued on every launch,
+            // runs at most every 12 hours)
+            if (inputData.getBoolean("circleOnly", false)) {
+                circleSync()
+                return@withContext Result.success()
+            }
+
             if (folderUrl != null && categoryName != null) {
                 setProgress(workDataOf("progress_msg" to "Starting sync for $categoryName...", "progress_pct" to 0f))
                 Log.d("SyncWorker", "Starting sync for $categoryName at $folderUrl")
@@ -199,6 +239,7 @@ class SyncWorker @AssistedInject constructor(
                                 // Catch up on what changed on the server after the bundle was made.
                                 try { dhakaFlixSync().run() } catch (e: Exception) { Log.e("SyncWorker", "Catch-up sync failed", e) }
                             }
+                            try { circleSync() } catch (e: Exception) { Log.e("SyncWorker", "Circle sync failed", e) }
                             setProgress(workDataOf("progress_msg" to "Sync completed successfully!", "progress_pct" to 100f, KEY_QUICK_READY to true))
                             return@withContext Result.success()
                         }

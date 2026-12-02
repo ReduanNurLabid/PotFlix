@@ -1,6 +1,7 @@
 package com.potflix.data.repository
 
 import com.potflix.data.local.dao.MovieDao
+import com.potflix.data.remote.CircleApi
 import com.potflix.data.remote.PotFlixApi
 import com.potflix.data.remote.PotFlixScraper
 
@@ -271,7 +272,68 @@ class MovieRepositoryImpl @Inject constructor(
         }
     }
 
+    // ===== Multiple sources per title =====
+    // A title can carry videos from several servers (DhakaFlix, Nagordola, Circle). Try the
+    // requested one first, then the others, and use the first that resolves and answers, so a
+    // dead link or an unreachable server falls back silently instead of failing.
+
+    /** Other videos of the same library title, best quality first. */
+    private suspend fun alternativeSources(url: String, folderOnly: Boolean): List<String> = try {
+        val movie = movieDao.getMovieByVideoUrl(url)
+        val rank = { q: String? -> when (q?.lowercase()) { "4k", "2160p" -> 4; "1080p" -> 3; "720p" -> 2; "480p" -> 1; else -> 0 } }
+        movie?.videos.orEmpty()
+            .filter { it.url != url && (!folderOnly || it.quality.equals("Folder", true) || CircleApi.isCirclePost(it.url)) }
+            .sortedByDescending { rank(it.quality) }
+            .mapNotNull { it.url }
+            .distinct()
+    } catch (e: Exception) { emptyList() }
+
+    /** True when the server answers for this file (any HTTP reply below 500). */
+    private suspend fun answers(url: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "HEAD"
+            conn.connectTimeout = 3500
+            conn.readTimeout = 3500
+            val code = conn.responseCode
+            conn.disconnect()
+            code in 200..399 || code == 405
+        } catch (e: Exception) { false }
+    }
+
     override suspend fun getSeriesEpisodes(url: String): Result<List<Season>> {
+        var firstFailure: Result<List<Season>>? = null
+        for (candidate in listOf(url) + alternativeSources(url, folderOnly = true)) {
+            val result = if (CircleApi.isCirclePost(candidate)) {
+                try {
+                    Result.success(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CircleApi.seasons(candidate) })
+                } catch (e: Exception) { Result.failure(e) }
+            } else getSeriesEpisodesFrom(candidate)
+            val seasons = result.getOrNull()
+            val firstEpisode = seasons?.firstOrNull()?.episodes?.firstOrNull()?.url
+            if (!seasons.isNullOrEmpty() && (firstEpisode == null || answers(firstEpisode))) return result
+            if (firstFailure == null) firstFailure = result
+        }
+        return firstFailure ?: Result.failure(Exception("No episodes found"))
+    }
+
+    override suspend fun getMovieStreamUrl(folderUrl: String): Result<String> {
+        var firstResult: Result<String>? = null
+        for (candidate in listOf(folderUrl) + alternativeSources(folderUrl, folderOnly = false)) {
+            val result = if (CircleApi.isCirclePost(candidate)) {
+                try {
+                    val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CircleApi.movieFile(candidate) }
+                    if (file != null) Result.success(file) else Result.failure(Exception("No file in Circle post"))
+                } catch (e: Exception) { Result.failure(e) }
+            } else resolveMovieStreamFrom(candidate)
+            val stream = result.getOrNull()
+            if (stream != null && answers(stream)) return result
+            if (firstResult == null) firstResult = result
+        }
+        return firstResult ?: Result.failure(Exception("No video stream found"))
+    }
+
+    private suspend fun getSeriesEpisodesFrom(url: String): Result<List<Season>> {
         return try {
             val activeServer = serverPreferences.activeServer.value
             val scraper = if (activeServer.type == com.potflix.data.local.preferences.ServerType.ALIST) aListScraper else PotFlixScraper
@@ -555,7 +617,7 @@ class MovieRepositoryImpl @Inject constructor(
         return best.url
     }
 
-    override suspend fun getMovieStreamUrl(folderUrl: String): Result<String> {
+    private suspend fun resolveMovieStreamFrom(folderUrl: String): Result<String> {
         val isDirectVideo = folderUrl.endsWith(".mkv", true) || 
                             folderUrl.endsWith(".mp4", true) || 
                             folderUrl.endsWith(".avi", true) || 

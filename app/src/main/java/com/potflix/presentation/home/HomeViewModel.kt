@@ -110,6 +110,7 @@ class HomeViewModel @Inject constructor(
     val isSyncing = MutableStateFlow(false)
     val syncProgress = MutableStateFlow("Syncing Database...")
     private var reloadedForQuickStart = false
+    private var reloadedAfterCircle = false
 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage = _toastMessage.asStateFlow()
@@ -151,6 +152,24 @@ class HomeViewModel @Inject constructor(
             val applied = try { communityCorrections.pullAndApply() } catch (e: Exception) { 0 }
             if (cleaned > 0 || applied > 0) loadHomeData()
         }
+
+        // Circle FTP catalog: refreshed automatically in the background (the worker skips it if
+        // it ran in the last 12 hours or Circle isn't reachable), rows reload when it finishes.
+        androidx.work.WorkManager.getInstance(application).enqueueUniqueWork(
+            "CircleSync",
+            androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.OneTimeWorkRequestBuilder<com.potflix.worker.SyncWorker>()
+                .setInputData(androidx.work.workDataOf("circleOnly" to true, "isInitialLoad" to false))
+                .build()
+        )
+        androidx.work.WorkManager.getInstance(application)
+            .getWorkInfosForUniqueWorkLiveData("CircleSync")
+            .observeForever { infos ->
+                if (infos?.firstOrNull()?.state == androidx.work.WorkInfo.State.SUCCEEDED && !reloadedAfterCircle) {
+                    reloadedAfterCircle = true
+                    loadHomeData()
+                }
+            }
 
         androidx.work.WorkManager.getInstance(application)
             .getWorkInfosForUniqueWorkLiveData("ManualSync")
