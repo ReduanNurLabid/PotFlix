@@ -155,7 +155,10 @@ data class TmdbDetailDto(
     val episode_run_time: List<Int>? = null, // For TV
     val credits: TmdbCredits? = null,
     val videos: TmdbVideosResponse? = null,
-    val vote_average: Double? = null
+    val vote_average: Double? = null,
+    val created_by: List<TmdbCreator>? = null, // TV
+    val recommendations: TmdbSearchResponse? = null,
+    val similar: TmdbSearchResponse? = null
 )
 
 data class TmdbVideosResponse(
@@ -177,7 +180,17 @@ data class TmdbGenre(
 )
 
 data class TmdbCredits(
-    val cast: List<TmdbCast>?
+    val cast: List<TmdbCast>?,
+    val crew: List<TmdbCrew>? = null
+)
+
+data class TmdbCrew(
+    val name: String,
+    val job: String? = null
+)
+
+data class TmdbCreator(
+    val name: String
 )
 
 data class TmdbCast(

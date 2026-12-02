@@ -8,6 +8,7 @@ interface MovieRepository {
     suspend fun getLatestMovies(categoryId: String, limit: Int = 30): Result<List<Movie>>
     suspend fun searchMovies(query: String): Result<List<Movie>>
     suspend fun getMovieDetails(movie: Movie): Result<Movie>
+    suspend fun getMoreLikeThis(movie: Movie, limit: Int = 20): Result<List<Movie>>
     suspend fun getSeriesEpisodes(url: String): Result<List<Season>>
     suspend fun getTrendingSuggestions(type: String): Result<List<Movie>>
     fun getTrendingSuggestionsFlow(type: String): Flow<List<Movie>>
@@ -45,7 +46,8 @@ interface MovieRepository {
         newOverview: String?,
         newPoster: String?,
         newBackdrop: String?,
-        newRating: Double?
+        newRating: Double?,
+        newYear: Int? = null
     ): Result<Movie>
 
     // TheIntroDB integration for Skip Intro / Outro

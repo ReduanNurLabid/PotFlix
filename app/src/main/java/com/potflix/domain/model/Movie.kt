@@ -26,7 +26,11 @@ data class Movie(
     val isWatched: Boolean = false,
     /** When this history entry was last watched (ms). Synced as "timestamp" so the newer of the
      *  phone's and the PC's copy wins. Null for entries saved before 3.2. */
-    val updatedAt: Long? = null
+    val updatedAt: Long? = null,
+    /** Director(s) for movies, creator(s) for series (from TMDB). */
+    val director: String? = null,
+    /** TMDB recommendations + similar titles, used to build "More like this". */
+    val similarTmdbIds: List<Int>? = null
 )
 
 data class VideoSource(

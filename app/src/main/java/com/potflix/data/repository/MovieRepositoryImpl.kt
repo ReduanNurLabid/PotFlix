@@ -169,7 +169,17 @@ class MovieRepositoryImpl @Inject constructor(
     override suspend fun getMovieDetails(movie: Movie): Result<Movie> {
         var currentMovie = movie
         try {
-            val dbMovie = movieDao.getMovieByTitle(movie.title) ?: movieDao.getMovieByUrlOrTitle(movie.url, movie.title)
+            // Find THIS title in the library: by its link first. A title-only lookup mixed up
+            // same-named movies (Street Fighter 2026 got the 1994 film's year and info), so a
+            // title match only counts when the years agree.
+            val sameYear = { db: com.potflix.data.local.entity.MovieWithDetails? ->
+                val a = db?.movie?.year?.take(4)?.toIntOrNull()
+                val b = movie.year?.takeIf { it > 0 }
+                db != null && (a == null || b == null || kotlin.math.abs(a - b) <= 1)
+            }
+            val dbMovie = movieDao.getMovieByVideoUrl(movie.url)
+                ?: movieDao.getMovieByTitle(movie.title)?.takeIf { sameYear(it) }
+                ?: movieDao.getMovieByUrlOrTitle(movie.url, movie.title)?.takeIf { sameYear(it) }
             if (dbMovie != null) {
                 val activeServer = serverPreferences.activeServer.value
                 val domain = dbMovie.toDomainModel(activeServer)
@@ -198,12 +208,21 @@ class MovieRepositoryImpl @Inject constructor(
                     .trim()
                 
                 if (cleanTitle.isNotBlank()) {
-                    val searchResults = if (currentMovie.type == "tv") {
-                        api.searchTv(query = cleanTitle)
+                    // Use the year: "Street Fighter" (1994) must not become Street Fighter (2026).
+                    val localYear = currentMovie.year?.takeIf { it > 1900 }
+                    suspend fun search(year: Int?) = if (currentMovie.type == "tv") api.searchTv(query = cleanTitle, year = year?.toString())
+                        else api.searchMovie(query = cleanTitle, year = year?.toString())
+                    val results = (if (localYear != null) search(localYear).results.ifEmpty { search(null).results } else search(null).results)
+                    val yearOf = { r: com.potflix.data.remote.dto.TmdbMovieDto -> (r.releaseDate ?: r.firstAirDate)?.take(4)?.toIntOrNull() }
+                    val today = java.time.LocalDate.now().toString()
+                    val released = results.filter { r -> (r.releaseDate ?: r.firstAirDate).let { it.isNullOrBlank() || it <= today } }
+                    val norm = { s: String? -> (s ?: "").lowercase().replace(Regex("[^a-z0-9]"), "") }
+                    val match = if (localYear != null) {
+                        released.firstOrNull { r -> yearOf(r)?.let { kotlin.math.abs(it - localYear) <= 1 } == true }
                     } else {
-                        api.searchMovie(query = cleanTitle)
+                        // No year: prefer an exact title match among released titles, never an unreleased one
+                        released.firstOrNull { norm(it.title ?: it.name) == norm(cleanTitle) } ?: released.firstOrNull()
                     }
-                    val match = searchResults.results.firstOrNull()
                     if (match != null) {
                         tmdbId = match.id
                         currentMovie = currentMovie.copy(
@@ -224,9 +243,9 @@ class MovieRepositoryImpl @Inject constructor(
         
         return try {
             val tmdbDetails = if (currentMovie.type == "tv") {
-                api.getTvDetail(tmdbId, appendToResponse = "credits,videos")
+                api.getTvDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar")
             } else {
-                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos")
+                api.getMovieDetail(tmdbId, appendToResponse = "credits,videos,recommendations,similar")
             }
             
             var trailerKey: String? = tmdbDetails.videos?.results?.firstOrNull { 
@@ -263,8 +282,15 @@ class MovieRepositoryImpl @Inject constructor(
                 backdrop = currentMovie.backdrop ?: tmdbDetails.backdrop_path?.let { "https://image.tmdb.org/t/p/w1280$it" },
                 poster = currentMovie.poster ?: tmdbDetails.poster_path?.let { "https://image.tmdb.org/t/p/w500$it" },
                 overview = if (!currentMovie.overview.isNullOrBlank()) currentMovie.overview else tmdbDetails.overview,
-                trailerKey = trailerKey ?: currentMovie.trailerKey
+                trailerKey = trailerKey ?: currentMovie.trailerKey,
+                director = (if (currentMovie.type == "tv") tmdbDetails.created_by?.map { it.name }
+                    else tmdbDetails.credits?.crew?.filter { it.job.equals("Director", true) }?.map { it.name })
+                    ?.distinct()?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() },
+                similarTmdbIds = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
+                    .map { it.id }.distinct().filter { it != tmdbId }
             )
+            similarCache[tmdbId] = (tmdbDetails.recommendations?.results.orEmpty() + tmdbDetails.similar?.results.orEmpty())
+                .distinctBy { it.id }.filter { it.id != tmdbId }
             Result.success(updatedMovie)
         } catch (e: Exception) {
             android.util.Log.e("MovieRepositoryImpl", "Failed to fetch tmdb details", e)
@@ -468,15 +494,27 @@ class MovieRepositoryImpl @Inject constructor(
         }
         val matched = mutableListOf<com.potflix.data.local.entity.MovieWithDetails>()
         val seen = mutableSetOf<String>()
+        val today = java.time.LocalDate.now().toString()
         for (r in results) {
             val mediaType = r.media_type ?: if (type == "tv") "tv" else "movie"
-            val tmdbYear = (r.release_date ?: r.first_air_date)?.take(4)?.toIntOrNull()
+            val date = r.release_date ?: r.first_air_date
+            // Not out yet (e.g. Street Fighter 2026): nothing in the library can be it
+            if (!date.isNullOrBlank() && date > today) continue
+            val tmdbYear = date?.take(4)?.toIntOrNull()
             val hit = candidates.firstOrNull { m ->
                 m.movie.tmdbId == r.id.toLong() &&
                     (if (mediaType == "tv") isTv(m) else !isTv(m)) &&
                     run {
+                        // Movies need a matching year: a wrong auto-match with no year (old
+                        // "Spider-Man" tagged as the new one) must not surface in Trending.
+                        // Series keep first-air-year tolerance (later seasons are newer files).
                         val localYear = m.movie.year?.take(4)?.toIntOrNull()
-                        localYear == null || tmdbYear == null || kotlin.math.abs(localYear - tmdbYear) <= 1
+                        when {
+                            tmdbYear == null -> true
+                            localYear == null -> mediaType == "tv"
+                            mediaType == "tv" -> localYear >= tmdbYear - 1
+                            else -> kotlin.math.abs(localYear - tmdbYear) <= 1
+                        }
                     }
             } ?: continue
             if (seen.add("${hit.movie.title.lowercase()}|${hit.movie.year}")) matched += hit
@@ -491,6 +529,19 @@ class MovieRepositoryImpl @Inject constructor(
      * Library titles in a TMDB genre, most popular first: TMDB's top titles of that genre
      * (3 pages = 60) matched against the library. Cached for 6 hours per genre.
      */
+    // TMDB recommendations + similar per title (filled by getMovieDetails)
+    private val similarCache = java.util.concurrent.ConcurrentHashMap<Int, List<com.potflix.data.remote.TmdbMovieDto>>()
+
+    /** "More like this": TMDB's recommendations for this title that are actually in the library. */
+    override suspend fun getMoreLikeThis(movie: Movie, limit: Int): Result<List<Movie>> = try {
+        val tmdbId = movie.tmdbId
+        val candidates = tmdbId?.let { similarCache[it] }.orEmpty()
+        val matched = if (candidates.isEmpty()) emptyList() else matchTmdbToLibrary(candidates, if (movie.type == "tv") "tv" else "movie")
+        Result.success(matched.filter { it.url != movie.url && it.title != movie.title }.distinctBy { it.title + it.year }.take(limit))
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     override suspend fun getTmdbGenreTitles(type: String, tmdbGenreId: Int, limit: Int): Result<List<Movie>> {
         val key = "$type:$tmdbGenreId"
         genreCache[key]?.let { (t, v) ->
@@ -1019,12 +1070,15 @@ class MovieRepositoryImpl @Inject constructor(
         newOverview: String?,
         newPoster: String?,
         newBackdrop: String?,
-        newRating: Double?
+        newRating: Double?,
+        newYear: Int?
     ): Result<Movie> {
         return try {
             movieDao.updateMovieTmdbInfo(
+                newYear = newYear?.toString(),
                 videoUrl = originalMovie.url,
                 originalTitle = originalMovie.title,
+                year = originalMovie.year?.takeIf { it > 0 }?.toString(),
                 newTitle = newTitle,
                 tmdbId = newTmdbId,
                 overview = newOverview,
@@ -1038,7 +1092,8 @@ class MovieRepositoryImpl @Inject constructor(
                 poster = newPoster ?: originalMovie.poster,
                 backdrop = newBackdrop ?: originalMovie.backdrop,
                 overview = newOverview ?: originalMovie.overview,
-                rating = newRating ?: originalMovie.rating
+                rating = newRating ?: originalMovie.rating,
+                year = newYear ?: originalMovie.year
             )
             Result.success(updated)
         } catch (e: Exception) {

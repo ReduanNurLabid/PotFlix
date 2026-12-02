@@ -221,17 +221,17 @@ interface MovieDao {
             title = CASE WHEN :newTitle IS NOT NULL AND :newTitle != '' THEN :newTitle ELSE title END,
             overview = COALESCE(:overview, overview), 
             poster_url = COALESCE(:posterUrl, poster_url), 
-            rating = COALESCE(:rating, rating) 
-        WHERE id = (
-            SELECT m.id FROM movies m 
-            LEFT JOIN videos v ON m.id = v.movie_id 
-            WHERE v.url = :videoUrl OR m.title = :originalTitle 
-            LIMIT 1
-        )
+            rating = COALESCE(:rating, rating),
+            year = COALESCE(:newYear, year)
+        WHERE id IN (SELECT movie_id FROM videos WHERE url = :videoUrl)
+           OR (title = :originalTitle AND (:year IS NULL OR year = :year OR year = '' OR year IS NULL))
     """)
+    /** Fixes every copy of the title (the same movie can be in the library once per server), not just one row. */
     suspend fun updateMovieTmdbInfo(
+        newYear: String?,
         videoUrl: String,
         originalTitle: String,
+        year: String?,
         newTitle: String?,
         tmdbId: Long,
         overview: String?,

@@ -49,6 +49,8 @@ class CommunityCorrections @Inject constructor(
         private const val TAG = "CommunityCorrections"
         private const val PREFS = "community_corrections"
         private const val MIN_INTERVAL_MS = 6 * 60 * 60 * 1000L // at most every 6 hours
+        /** Different users that must pick the same match before it's applied for everyone. */
+        private const val MIN_AGREEING_VOTES = 2
         private val VIDEO_EXT = setOf("mkv", "mp4", "avi", "webm", "ts", "m4v", "mov")
 
         fun hash(s: String): String = java.security.MessageDigest.getInstance("MD5")
@@ -138,11 +140,18 @@ class CommunityCorrections @Inject constructor(
         if (touched.isEmpty()) return@withContext 0
         saveVotes(votes)
 
-        // Winner per title: most votes for the same TMDB id, ties broken by the newest vote.
+        // Winner per title. Your own fix always wins on your device. Otherwise a match is only
+        // applied when at least MIN_AGREEING_VOTES different people chose it (and it has the most
+        // votes, ties broken by the newest), so one wrong or malicious vote can't relabel a title
+        // for everyone.
+        val me = firebaseSyncManager.currentUid
         val winners = touched.mapNotNull { key ->
-            val byId = votes[key]?.values?.groupBy { it.tmdbId } ?: return@mapNotNull null
+            val byUser = votes[key] ?: return@mapNotNull null
+            byUser[me]?.let { return@mapNotNull key to it }
+            val byId = byUser.values.groupBy { it.tmdbId }
             val best = byId.values.maxWithOrNull(compareBy({ it.size }, { g -> g.maxOf { it.ts } }))
                 ?: return@mapNotNull null
+            if (best.size < MIN_AGREEING_VOTES) return@mapNotNull null
             key to best.maxByOrNull { it.ts }!!
         }.toMap()
 

@@ -50,6 +50,10 @@ class DetailViewModel @Inject constructor(
     private val _seasons = MutableStateFlow<List<Season>>(emptyList())
     val seasons = _seasons.asStateFlow()
 
+    /** Titles from the library that TMDB recommends for this one. */
+    private val _moreLikeThis = MutableStateFlow<List<Movie>>(emptyList())
+    val moreLikeThis = _moreLikeThis.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
 
@@ -138,6 +142,7 @@ class DetailViewModel @Inject constructor(
                     if (enrichedMovie.type == "tv" && enrichedMovie.tmdbId != null) {
                         enrichEpisodes(enrichedMovie.tmdbId)
                     }
+                    repository.getMoreLikeThis(enrichedMovie).onSuccess { _moreLikeThis.value = it }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("DetailViewModel", "Error loading details", e)
@@ -195,6 +200,9 @@ class DetailViewModel @Inject constructor(
                 val newBackdrop = detail.backdrop_path?.let { "https://image.tmdb.org/t/p/w780$it" } ?: movie.value?.backdrop
                 val newOverview = detail.overview ?: movie.value?.overview
                 val newRating = detail.vote_average ?: movie.value?.rating
+                // The picked title's year replaces the old one (picking Street Fighter 2026 must
+                // not leave the page saying 1994)
+                val newYear = (detail.release_date ?: detail.first_air_date)?.take(4)?.toIntOrNull()
 
                 val currentMovie = movie.value ?: initialMovie
                 val updatedMovie = repository.updateMovieTmdbMatch(
@@ -205,8 +213,10 @@ class DetailViewModel @Inject constructor(
                     newOverview = newOverview,
                     newPoster = newPoster,
                     newBackdrop = newBackdrop,
-                    newRating = newRating
+                    newRating = newRating,
+                    newYear = newYear
                 ).getOrDefault(currentMovie.copy(
+                    year = newYear ?: currentMovie.year,
                     title = newTitle,
                     tmdbId = tmdbId.toInt(),
                     type = type,

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -66,6 +67,7 @@ fun DetailScreen(
 ) {
     val movie by viewModel.movie.collectAsState()
     val seasons by viewModel.seasons.collectAsState()
+    val moreLikeThis by viewModel.moreLikeThis.collectAsState()
     val streamError by viewModel.streamError.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val selectedSeasonIndex by viewModel.selectedSeasonIndex.collectAsState()
@@ -160,16 +162,12 @@ fun DetailScreen(
                         if (!movie?.trailerKey.isNullOrBlank()) {
                             isPlayingTrailer = true
                         } else {
-                            try {
-                                val query = android.net.Uri.encode("${movie?.title ?: ""} official trailer")
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://www.youtube.com/results?search_query=$query")
-                                )
-                                currentContext.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.util.Log.e("DetailScreen", "Failed to open YouTube search", e)
-                            }
+                            // Trailers play inside PotFlix only; never hand off to YouTube
+                            android.widget.Toast.makeText(
+                                currentContext,
+                                if (isLoading) "Loading trailer…" else "No trailer available for this title",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
                         }
                     },
                     onCloseTrailer = { isPlayingTrailer = false }
@@ -389,18 +387,12 @@ fun DetailScreen(
                         if (!movie?.trailerKey.isNullOrBlank()) {
                             isPlayingTrailer = true
                         } else {
-                            try {
-                                val query = android.net.Uri.encode("${movie?.title ?: ""} official trailer")
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://www.youtube.com/results?search_query=$query")
-                                ).apply {
-                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                detailContext.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.util.Log.e("DetailScreen", "Failed to open YouTube search", e)
-                            }
+                            // Trailers play inside PotFlix only; never hand off to YouTube
+                            android.widget.Toast.makeText(
+                                detailContext,
+                                if (isLoading) "Loading trailer…" else "No trailer available for this title",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
 
@@ -472,12 +464,12 @@ fun DetailScreen(
                             icon = {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = "Fix TMDB",
+                                    contentDescription = "Wrong info? Pick the right title",
                                     tint = Color.White,
                                     modifier = Modifier.size(17.dp)
                                 )
                             },
-                            label = "Fix TMDB",
+                            label = "Wrong info?",
                             onClick = {
                                 if (!isUserLoggedIn) {
                                     showGuestTmdbDialog = true
@@ -553,6 +545,22 @@ fun DetailScreen(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         lineHeight = 22.sp
                     )
+
+                    // Director (movies) / Created by (series)
+                    if (!movie?.director.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = androidx.compose.ui.text.buildAnnotatedString {
+                                withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White.copy(alpha = 0.55f))) {
+                                    append(if (movie?.type == "tv") "Created by  " else "Director  ")
+                                }
+                                withStyle(androidx.compose.ui.text.SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) {
+                                    append(movie!!.director!!)
+                                }
+                            },
+                            fontSize = 14.sp
+                        )
+                    }
 
                     // Genres
                     if (!movie?.genres.isNullOrEmpty()) {
@@ -767,7 +775,7 @@ fun DetailScreen(
                                         ) {
                                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Fix TMDB Info", fontSize = 13.sp)
+                                            Text("Wrong poster or info?", fontSize = 13.sp)
                                         }
                                         OutlinedButton(
                                             onClick = { viewModel.reload() },
@@ -939,6 +947,33 @@ fun DetailScreen(
                                 }
                             }
                         )
+                    }
+                }
+            }
+
+            // ─── MORE LIKE THIS ───
+            if (moreLikeThis.isNotEmpty()) {
+                item {
+                    Column(modifier = Modifier.padding(top = 24.dp)) {
+                        Text(
+                            text = "More Like This",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(moreLikeThis, key = { it.url }) { similar ->
+                                com.potflix.presentation.common.MovieCard(
+                                    movie = similar,
+                                    onClick = { navController.navigate(Screen.Detail.createRoute(similar)) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1162,13 +1197,13 @@ fun TmdbCorrectionDialog(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Fix TMDB Metadata",
+                            text = "Pick the right title",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Black,
                             color = Color.White
                         )
                         Text(
-                            text = "Search or enter direct TMDB ID",
+                            text = "Wrong poster, title or story? Search and tap the correct movie. Your pick also helps others once a second person agrees.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.5f),
                             fontSize = 12.sp

@@ -134,8 +134,22 @@ fun OnboardingScreen(
                 )
                 Spacer(modifier = Modifier.weight(1f))
             } else {
+                // No choice to make: check every server, show which ones this connection reaches,
+                // and carry on by itself. All reachable sources end up in the same library.
+                val reachable = ServerConfig.BUILT_IN_SERVERS.filter { serverStatuses[it.id] == true }
+                val shortName = { s: ServerConfig -> s.name.replace(" (BDIX)", "") }
+                LaunchedEffect(isChecking, reachable.size) {
+                    if (!isChecking && reachable.isNotEmpty() && !isServerSelectedForSync) {
+                        kotlinx.coroutines.delay(1500)
+                        if (!isServerSelectedForSync) {
+                            isServerSelectedForSync = true
+                            viewModel.selectServer(reachable.first())
+                        }
+                    }
+                }
+
                 Text(
-                    text = "Select Content Server",
+                    text = if (isChecking) "Checking your connection" else if (reachable.isNotEmpty()) "You're connected" else "No server reachable",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -143,57 +157,52 @@ fun OnboardingScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "We are checking which servers are available on your network. Select a reachable server to continue.",
+                    text = when {
+                        isChecking -> "Finding which BDIX servers your internet can reach…"
+                        reachable.isNotEmpty() -> "Your connection reaches ${reachable.joinToString(" and ") { shortName(it) }}. Setting up your library — titles from all of them appear together."
+                        else -> "None of the servers answer on this network right now. Check that you're on a BDIX-connected ISP, then re-check."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.fillMaxWidth()
                 )
-                
+
                 Spacer(modifier = Modifier.height(24.dp))
-                
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(ServerConfig.BUILT_IN_SERVERS) { server ->
-                        val status = serverStatuses[server.id]
                         ServerSelectionItem(
                             server = server,
-                            status = status,
-                            isSelected = selectedServer?.id == server.id,
-                            onClick = { 
-                                if (status == true) {
-                                    selectedServer = server 
-                                }
-                            }
+                            status = serverStatuses[server.id],
+                            isSelected = serverStatuses[server.id] == true,
+                            onClick = {}
                         )
                     }
                 }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                Button(
-                    onClick = { viewModel.checkServers() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Re-check Servers", color = Color.White)
-                }
-                
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                Button(
-                    onClick = { 
-                        selectedServer?.let { 
-                            viewModel.selectServer(it) 
+
+                if (!isChecking && reachable.isEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { viewModel.checkServers() },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Re-check", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = {
                             isServerSelectedForSync = true
-                        }
-                    },
-                    enabled = selectedServer != null && !isChecking,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Continue", color = Color.White, fontWeight = FontWeight.Bold)
+                            viewModel.selectServer(ServerConfig.DHAKAFLIX)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Continue anyway", color = Color.White)
+                    }
                 }
             }
         }

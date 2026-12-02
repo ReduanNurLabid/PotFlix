@@ -141,6 +141,9 @@ class FirebaseSyncManager @Inject constructor() {
 
     private fun getUserId(): String? = auth.currentUser?.uid
 
+    /** Signed-in user's id (null when signed out). */
+    val currentUid: String? get() = auth.currentUser?.uid
+
     /**
      * Uploads the given history entries (merged into the cloud document, one field per title).
      * Pass only entries that changed: uploading the whole list overwrote newer progress the
