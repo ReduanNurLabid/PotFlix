@@ -1521,11 +1521,15 @@ fun VlcVideoPlayer(
                 }
             }
 
-            // 4. Preview
+            // 4. Preview (after the credits): keep the same "Next Episode" button on screen
+            // instead of swapping to a second one
             data.preview?.forEach { seg ->
                 val start = seg.startMs
                 val end = seg.endMs
                 if (start != null && cTime >= start && (end == null || cTime < end)) {
+                    val allEps = seasons.flatMap { it.episodes }
+                    val index = allEps.indexOfFirst { it.url == currentStreamUrl }
+                    if (index != -1 && index + 1 < allEps.size) return@remember Pair("Next Episode", -1L)
                     return@remember Pair("Skip Preview", end ?: totalDuration)
                 }
             }
@@ -1587,8 +1591,15 @@ fun VlcVideoPlayer(
         }
 
         // Next Episode Button overlay (Fallback when no IntroDB credits timestamp is available)
-        val isNextEpisodeVisible = remember(totalDuration, currentTime, seasons, activeSegment) {
-            activeSegment == null && seasons.isNotEmpty() && totalDuration > 0 && (totalDuration - currentTime <= 120_000L)
+        // Only when TheIntroDB has no credits for this episode (otherwise its own "Next Episode"
+        // button already covers the ending, and showing this too made two buttons pop up), and
+        // only if there is a next episode at all.
+        val isNextEpisodeVisible = remember(totalDuration, currentTime, seasons, activeSegment, introDbResponse, currentStreamUrl) {
+            val allEps = seasons.flatMap { it.episodes }
+            val index = allEps.indexOfFirst { it.url == currentStreamUrl }
+            activeSegment == null && introDbResponse?.credits.isNullOrEmpty() &&
+                index != -1 && index + 1 < allEps.size &&
+                totalDuration > 0 && (totalDuration - currentTime <= 120_000L)
         }
         AnimatedVisibility(
             visible = isNextEpisodeVisible && !isPipMode,
