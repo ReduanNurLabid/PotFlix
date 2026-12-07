@@ -274,9 +274,9 @@
         <a class="btn-main" id="btn-download"
            href="https://github.com/ReduanNurLabid/PotFlix/releases/latest/download/potflix-arm64-v8a-release.apk">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="txt">Android-এর জন্য Download<small class="en" id="dl-sub">v3.2.0 · APK · ~60 MB</small></span>
+          <span class="txt"><span id="dl-label">Android-এর জন্য Download</span><small class="en" id="dl-sub">v3.2.0 · APK · ~60 MB</small></span>
         </a>
-        <p class="meta-line">Android 7.0+ <span class="dot">•</span> একদম ফ্রি <span class="dot">•</span> কোনো বিজ্ঞাপন নেই</p>
+        <p class="meta-line" id="dl-meta">Android 7.0+ <span class="dot">•</span> একদম ফ্রি <span class="dot">•</span> কোনো বিজ্ঞাপন নেই</p>
 
         <div class="hero-links">
           <a href="#install">কীভাবে Install করবেন?</a>
@@ -458,7 +458,7 @@
           <h2>অন্য ফোন বা কম্পিউটার</h2>
         </div>
         <div class="faq">
-          <details open>
+          <details open id="android-files">
             <summary>📱 Android: সব ফাইল</summary>
             <div class="body">
               <div class="dl-list">
@@ -477,17 +477,17 @@
               </div>
             </div>
           </details>
-          <details>
-            <summary>💻 Windows / Linux (Desktop v3.2.0)</summary>
+          <details id="desktop-files">
+            <summary>💻 Windows / Linux (Desktop <span id="desk-ver">v3.2.1</span>)</summary>
             <div class="body">
               <div class="dl-list">
                 <div class="dl-row">
                   <div><div class="t">Windows Installer</div><div class="d">Windows 10/11, 64-bit</div></div>
-                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v3.2.0/PotFlix.Setup.3.2.0.exe">Download</a>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v3.2.1/PotFlix.Setup.3.2.1.exe">Download</a>
                 </div>
                 <div class="dl-row">
                   <div><div class="t">Windows Portable</div><div class="d">Install ছাড়াই চলে</div></div>
-                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v3.2.0/PotFlix.3.2.0.exe">Download</a>
+                  <a class="btn" href="https://github.com/ReduanNurLabid/PotFlix/releases/download/Desktop.v3.2.1/PotFlix.3.2.1.exe">Download</a>
                 </div>
                 <div class="dl-row">
                   <div><div class="t">Linux (.tar.gz)</div><div class="d">v2.0.0 · Ubuntu, Debian, Fedora, Arch</div></div>
@@ -576,29 +576,61 @@
       return v;
     }
 
-    // ---------- Latest Android version & size (links already work without this) ----------
+    // ---------- Which download fits this device ----------
+    // Windows PCs get the desktop installer as the main button; phones (and everything else) the APK.
+    const UA = navigator.userAgent;
+    const IS_WINDOWS_PC = /Windows/i.test(UA) && !/Android|Windows Phone/i.test(UA);
+    let desktopVer = '3.2.1';
+    const desktopSetup = v => `https://github.com/${REPO}/releases/download/Desktop.v${v}/PotFlix.Setup.${v}.exe`;
+
+    function showDesktopDownload(mb) {
+      const btn = document.getElementById('btn-download');
+      btn.href = desktopSetup(desktopVer);
+      document.getElementById('dl-label').textContent = 'Windows-এর জন্য Download';
+      document.getElementById('dl-sub').textContent = `v${desktopVer} · Installer${mb ? ` · ${mb} MB` : ' · ~115 MB'}`;
+      document.getElementById('dl-meta').innerHTML = 'Windows 10/11, 64-bit <span class="dot">•</span> নিজে থেকেই update হয় <span class="dot">•</span> <a href="https://github.com/' + REPO + '/releases/latest/download/potflix-arm64-v8a-release.apk">Android APK</a>';
+      document.getElementById('desktop-files').open = true;
+      document.getElementById('android-files').open = false;
+    }
+    if (IS_WINDOWS_PC) showDesktopDownload();
+
+    // ---------- Latest versions & sizes (links already work without this) ----------
     (async function fillLatest() {
       try {
         const list = await cachedJson(`https://api.github.com/repos/${REPO}/releases?per_page=20`, 'pf-releases', 60 * 60 * 1000);
-        const android = list.find(r => (r.tag_name || '').startsWith('Android.') && !r.draft && !r.prerelease);
+        const ok = r => !r.draft && !r.prerelease;
+        const android = list.find(r => (r.tag_name || '').startsWith('Android.') && ok(r));
+        const desktop = list.find(r => /^Desktop\.v\d+\.\d+\.\d+$/.test(r.tag_name || '') && ok(r)
+          && (r.assets || []).some(a => /^PotFlix\.Setup\./.test(a.name)));
+        window.__pfReleases = list;
+        if (desktop) {
+          desktopVer = desktop.tag_name.replace('Desktop.v', '');
+          document.getElementById('desk-ver').textContent = `v${desktopVer}`;
+          document.querySelectorAll('#desktop-files a.btn').forEach(a => {
+            a.href = a.href.replace(/Desktop\.v\d+\.\d+\.\d+\/PotFlix(\.Setup)?\.\d+\.\d+\.\d+\.exe$/, (m, s) => `Desktop.v${desktopVer}/PotFlix${s || ''}.${desktopVer}.exe`);
+          });
+          if (IS_WINDOWS_PC) {
+            const setup = desktop.assets.find(a => /^PotFlix\.Setup\./.test(a.name));
+            showDesktopDownload(Math.round(setup.size / 1048576));
+          }
+        }
         if (!android) return;
         const ver = android.tag_name.replace('Android.', '');
         const apk = (android.assets || []).find(a => a.name.includes('arm64-v8a'));
         const mb = apk ? Math.round(apk.size / 1048576) : null;
         document.getElementById('ver-tag').textContent = ver;
-        document.getElementById('dl-sub').textContent = `${ver} · APK${mb ? ` · ${mb} MB` : ''}`;
+        if (!IS_WINDOWS_PC) document.getElementById('dl-sub').textContent = `${ver} · APK${mb ? ` · ${mb} MB` : ''}`;
         document.getElementById('sticky-label').textContent = `Download PotFlix ${ver}`;
-        window.__pfReleases = list;
-      } catch (e) { /* keep the static v3.1.0 text */ }
+      } catch (e) { /* keep the static text */ }
     })();
 
     // ---------- Device hint ----------
     (function deviceHint() {
-      const ua = navigator.userAgent;
       const note = document.getElementById('device-note');
       let msg = '';
-      if (/iPhone|iPad|iPod/i.test(ua)) msg = '📱 আপনি iPhone/iPad ব্যবহার করছেন। PotFlix এখনো শুধু Android আর কম্পিউটারের জন্য।';
-      else if (!/Android/i.test(ua) && /Windows|Macintosh|Linux/i.test(ua)) msg = '💻 কম্পিউটার থেকে দেখছেন? ফোনে এই page খুলে Download করুন, অথবা নিচে Windows/Linux version নিন।';
+      if (/iPhone|iPad|iPod/i.test(UA)) msg = '📱 আপনি iPhone/iPad ব্যবহার করছেন। PotFlix এখনো শুধু Android আর কম্পিউটারের জন্য।';
+      else if (IS_WINDOWS_PC) msg = '💻 আপনি Windows-এ আছেন, তাই উপরের button-এ Desktop app দেওয়া হলো। ফোনের জন্য এই page ফোনে খুলুন।';
+      else if (!/Android/i.test(UA) && /Macintosh|Linux/i.test(UA)) msg = '💻 কম্পিউটার থেকে দেখছেন? ফোনে এই page খুলে Download করুন, অথবা নিচে Windows/Linux version নিন।';
       if (msg) { note.textContent = msg; note.style.display = 'block'; }
     })();
 
